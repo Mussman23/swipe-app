@@ -84,6 +84,8 @@ a{color:inherit}
 .slide .e{font:500 12px var(--font-body);color:var(--mute);letter-spacing:.02em}
 .slide .h{display:block;font:600 17px/1.3 var(--font-display);letter-spacing:-.015em;margin-top:4px}
 .slide .p{display:block;font-size:13px;color:var(--mute);margin-top:2px}
+.pic{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:var(--tile)}.li .ico{position:relative;overflow:hidden}
+.slide{position:relative}.slide:has(.sp) .tx{padding-right:108px}.slide .sp{position:absolute;right:16px;top:16px;width:96px;height:96px;border-radius:12px;overflow:hidden;background:var(--tile2,var(--line))}
 .slide .go{font:500 14px var(--font-body);text-decoration:underline;text-underline-offset:3px}
 .dots{display:flex;justify-content:center;gap:0;padding:6px 0 0}
 .dots button{width:24px;height:24px;border:0;background:none;padding:0;display:grid;place-items:center}
@@ -241,7 +243,7 @@ const paintAgain=()=>{const now=Date.now(),seen=new Set();
 const L=orders().filter(o=>STG[o.svc]&&o.status!=='cancelled'&&!o.sched&&now-o.at>=(STG[o.svc].length-1)*(o.stageMs||18000)).sort((a,b)=>b.at-a.at).filter(o=>{const k=o.store||o.title;return !seen.has(k)&&seen.add(k)}).slice(0,3);
 const key=L.map(o=>o.id+o.total).join();if($('recent').dataset.k===key)return;$('recent').dataset.k=key;$('againS').hidden=!L.length;
 $('recent').replaceChildren(...L.map(o=>{const a=document.createElement('a');a.className='li';a.href=SV+'track/'+encodeURIComponent(o.id);
-a.innerHTML='<span class="ico">'+I(P[o.svc])+'</span><span><b></b><small></small></span><span class="ar" aria-hidden="true">›</span>';
+a.innerHTML='<span class="ico">'+I(P[o.svc])+API.pic(o.store)+'</span><span><b></b><small></small></span><span class="ar" aria-hidden="true">›</span>';
 a.querySelector('b').textContent=o.title||'Order';a.querySelector('small').textContent=o.svc[0].toUpperCase()+o.svc.slice(1)+' · '+day(o.at)+' · ₺'+Number(o.total||0).toLocaleString('en-US',{minimumFractionDigits:o.total%1?2:0,maximumFractionDigits:2});return a}))};
 /* name, bell, address and balance of this account */
 let fin=null;
@@ -260,11 +262,11 @@ document.querySelectorAll('[data-tag]').forEach(e=>{e.textContent=API.tag(e.data
 const off=i=>Math.round((1-i.price/i.was)*100),svcOf=i=>(cat.stores.find(s=>s.id===i.store)||{}).svc;
 const deals=cat.items.filter(i=>i.was>i.price&&i.soldOut!==true&&!i.out).sort((a,b)=>off(b)-off(a));
 const L=[];
-if(!orders().some(o=>o.svc==='food'&&o.promo))L.push({e:'Food',h:'₺50 off with code SWIPE50',p:'Once, up to half of your basket',go:'See restaurants',to:SV+'food'});
-for(const k of ['market','express']){const i=deals.find(x=>svcOf(x)===k);if(i)L.push({e:k[0].toUpperCase()+k.slice(1),h:i.n+', '+off(i)+'% off',p:money(i.price)+', was '+money(i.was),go:'See offer',to:SV+(k==='market'?'product/'+i.id:'store/'+i.store)})}
-const f=cat.stores.find(s=>s.svc==='food'&&s.fee===0&&!s.closed);if(f)L.push({e:'Food',h:'Free delivery from '+f.n,p:f.eta[0]+'–'+f.eta[1]+' min',go:'See menu',to:SV+'store/'+f.id});
+if(!orders().some(o=>o.svc==='food'&&o.promo))L.push({e:'Food',h:'₺50 off with code SWIPE50',p:'Once, up to half of your basket',go:'See restaurants',pic:'f1',to:SV+'food'});
+for(const k of ['market','express']){const i=deals.find(x=>svcOf(x)===k);if(i)L.push({e:k[0].toUpperCase()+k.slice(1),h:i.n+', '+off(i)+'% off',p:money(i.price)+', was '+money(i.was),go:'See offer',pic:i.id,to:SV+(k==='market'?'product/'+i.id:'store/'+i.store)})}
+const f=cat.stores.find(s=>s.svc==='food'&&s.fee===0&&!s.closed);if(f)L.push({e:'Food',h:'Free delivery from '+f.n,p:f.eta[0]+'–'+f.eta[1]+' min',go:'See menu',pic:f.id,to:SV+'store/'+f.id});
 if(JSON.stringify(L)===JSON.stringify(SLIDES))return;SLIDES=L;idx=0;$('offers').hidden=!L.length;
-sl.innerHTML=L.map((s,i)=>'<button type="button" class="slide" data-go="'+esc(s.to)+'" aria-roledescription="slide" aria-label="'+(i+1)+' of '+L.length+': '+esc(s.h)+'"><span><span class="e">'+esc(s.e)+'</span><span class="h">'+esc(s.h)+'</span><span class="p">'+esc(s.p)+'</span></span><span class="go">'+esc(s.go)+'</span></button>').join('');
+sl.innerHTML=L.map((s,i)=>'<button type="button" class="slide" data-go="'+esc(s.to)+'" aria-roledescription="slide" aria-label="'+(i+1)+' of '+L.length+': '+esc(s.h)+'"><span class="tx"><span class="e">'+esc(s.e)+'</span><span class="h">'+esc(s.h)+'</span><span class="p">'+esc(s.p)+'</span></span><span class="go">'+esc(s.go)+'</span>'+(API.pic(s.pic)?'<span class="sp" aria-hidden="true">'+API.pic(s.pic)+'</span>':'')+'</button>').join('');
 $('dots').innerHTML=L.map((s,i)=>'<button type="button" aria-label="Offer '+(i+1)+'" aria-current="'+(i===0)+'"><i></i></button>').join('');dots=[...$('dots').children];sl.scrollTo({left:0});restart()};
 const paintAll=()=>{paintLive();paintAgain();paintMe();paintCat()};
 const getJ=(u,headers)=>fetch(u,headers?{headers}:undefined).then(r=>r.ok?r.json():null).catch(()=>null);

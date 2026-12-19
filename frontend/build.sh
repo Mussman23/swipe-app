@@ -8,6 +8,7 @@ OUT=../backend/src/main/resources/static
 ATTACH='API.attach(() => S, () => rerender());'
 mkdir -p $OUT/js $OUT/services $OUT/finance $OUT/invest $OUT/account
 cp web/js/api.js $OUT/js/api.js
+mkdir -p $OUT/img && cp -r web/img/. $OUT/img/
 
 page() { # page <shell.html> <title> <app> <out dir>
   python3 -I - "$1" "$2" "$3" "$4" <<'PY'

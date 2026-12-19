@@ -23,6 +23,11 @@
     return svc === 'express' ? a + '–' + b + ' min' : a < 60 ? 'From ' + a + ' min' : 'From ' + h + (h === 1 ? ' hour' : ' hours');
   };
 
+  /* ── photos: /img/items/<name>.webp, sources and licences in /img/CREDITS.json ── */
+  const PICS = {"x1":"x1","x2":"x2","x3":"x3","x4":"x4","x10":"x10","x11":"x11","x12":"x12","x20":"x20","x21":"x21","x31":"x31","x32":"x32","x60":"x60","c1":"c1","c2":"c2","c3":"c3","c4":"c4","c5":"c5","f1":"f1","f2":"f2","f4":"f4","f5":"f5","f6":"f6","f7":"f7","f10":"f10","f11":"f11","f12":"f12","f13":"f13","f14":"f14","f15":"f15","f20":"f20","f21":"f21","f22":"f22","f23":"f23","f30":"f30","f31":"f31","f32":"f32","f33":"f33","f40":"f40","f42":"f42","f50":"f50","f51":"f51","f53":"f53","m4":"m4","m5":"m5","m6":"m6","m7":"m7","w1":"w1","w3":"w3","w10":"w1","w20":"w1","w21":"w3","x-swipe":"x2","c-flora":"c1","b-burger":"f1","b-cafe":"f50","b-doner":"f11","b-green":"f21","b-pizza":"f30","b-sushi":"f42"};
+  /** A photo that fills its slot, or '' when there is none, so the slot keeps showing its text. The name is always written next to it. */
+  API.pic = id => PICS[id] ? '<img class="pic" src="/img/items/' + PICS[id] + '.webp" alt="" loading="lazy" decoding="async" width="480" height="480" onerror="this.remove()">' : '';
+
   /* ── HTTP ── */
   async function req(method, path, body, retry = true, key = null) {
     const h = {'Accept': 'application/json'};

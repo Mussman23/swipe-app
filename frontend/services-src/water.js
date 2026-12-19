@@ -28,7 +28,7 @@ R.water = () => { const L = Object.values(STORES).filter(s => s.svc === 'water')
     `<button type="button" class="card" data-go="wsub" style="margin-top:12px"><small>Never run out</small><b>Set up a water subscription</b><small class="d">Choose a day; we bring water and take empties every week or two. Skip or pause any time.</small></button>`}
   <div class="sh"><h2>Compare 19 L carboys</h2></div>
   <div class="chips" role="group" aria-label="Sort">${[['price', 'Lowest price'], ['ph', 'Highest pH'], ['time', 'Fastest'], ['rating', 'Best rated']].map(([k, l]) => `<button type="button" class="chip" data-ws="${k}" aria-pressed="${WS === k}">${l}</button>`).join('')}</div>
-  <div class="list" style="margin-top:8px">${L.map(s => `<button type="button" class="store" data-go="store/${s.id}"><span class="lg" aria-hidden="true">${s.mono}</span><span class="main"><b>${esc(s.n)}</b><small>pH ${s.ph} · ★ ${s.rating} · ${s.eta[0]}–${s.eta[1]} min</small></span><span class="val"><b>${tl0(c19(s))}</b><small>19 L</small></span></button>`).join('')}</div>
+  <div class="list" style="margin-top:8px">${L.map(s => `<button type="button" class="store" data-go="store/${s.id}"><span class="lg" aria-hidden="true">${s.mono}${API.pic(s.id)}</span><span class="main"><b>${esc(s.n)}</b><small>pH ${s.ph} · ★ ${s.rating} · ${s.eta[0]}–${s.eta[1]} min</small></span><span class="val"><b>${tl0(c19(s))}</b><small>19 L</small></span></button>`).join('')}</div>
   ${kvl([['Your empties at home', pl(S.deposit.own, 'bottle')], ['Payment', 'Online or at the door']])}</div>${note()}`; };
 on('ws', v => { WS = v; rerender(); });
 on('empt', d => { CO.extra.empties = Math.max(0, (CO.extra.empties || 0) + +d); rerender(); });
