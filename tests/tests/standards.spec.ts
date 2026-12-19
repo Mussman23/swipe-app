@@ -243,7 +243,7 @@ test.describe("C · Content", () => {
     expect(await page.getAttribute("html", "lang")).toMatch(/^en/);
     // Phrase level: each text run inside a heading or button, not addresses or meta in <small>.
     const extra = (await page.evaluate(() => document.querySelector('meta[name="ds-proper-nouns"]')?.getAttribute("content") ?? "")).split(",").map((x) => x.trim()).filter(Boolean);
-    const NAMES = new RegExp("^(" + ["SwipeFinance", "SwipeCrypto", "Bitcoin", "Ethereum", "Tether", "Kadıköy", "Şişli", "Moda", "Home", "Work", "I", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December", ...extra].join("|") + ")$");
+    const NAMES = new RegExp("^(" + ["SwipeFinance", "SwipeInvest", "SwipeCrypto", "Bitcoin", "Ethereum", "Tether", "Kadıköy", "Şişli", "Moda", "Home", "Work", "I", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December", ...extra].join("|") + ")$");
     const phrases = await page.evaluate(() => {
       const out: string[] = [];
       for (const host of document.querySelectorAll("h1, h2, h3, button, [role=heading]")) {

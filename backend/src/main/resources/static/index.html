@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="ds-proper-nouns" content="SwipeFinance,SwipeCrypto,Bitcoin,Ethereum,Packed,Good">
+<meta name="ds-proper-nouns" content="SwipeFinance,SwipeInvest,SwipeCrypto,Bitcoin,Ethereum,Packed,Good">
 <title>swipe super app</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap">
@@ -71,7 +71,7 @@ a{color:inherit}
 .mini{width:84px;height:54px;border-radius:8px;background:var(--panel-line);position:relative;align-self:start;margin-top:4px}
 .mini::before{content:"";position:absolute;left:9px;top:12px;width:13px;height:10px;border-radius:2px;background:var(--chip-shade)}
 .mini::after{content:"";position:absolute;right:9px;bottom:9px;width:5px;height:5px;border-radius:3px;background:var(--citron)}
-.cry{width:100%;display:grid;grid-template-columns:1fr auto;gap:4px 14px;align-items:center;border:1px solid var(--line);border-radius:16px;padding:16px;background:var(--bg);text-align:left}
+.cry{width:100%;color:inherit;text-decoration:none;display:grid;grid-template-columns:1fr auto;gap:4px 14px;align-items:center;border:1px solid var(--line);border-radius:16px;padding:16px;background:var(--bg);text-align:left}
 .coins{display:flex}
 .coins i{width:30px;height:30px;border-radius:99px;display:grid;place-items:center;font:600 14px var(--font-body);font-style:normal;border:1px solid var(--tile2);background:var(--bg);margin-left:-8px}
 .risk{grid-column:1/-1;font-size:12px;color:var(--mute);border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
@@ -150,6 +150,7 @@ a{color:inherit}
 <div class="sh"><h2 id="monT">Money</h2></div>
 <div class="money">
 <a class="fin" href="/finance/"><span class="mini" aria-hidden="true"></span><span><small>SwipeFinance</small><b>A current account inside swipe</b><span class="d">Free debit card and instant transfers. 5% back in points on swipe orders.</span><span class="cta">Open account</span></span></a>
+<a class="cry" href="/invest/"><span><small>SwipeInvest</small><b>Invest in shares and funds</b><span class="d">US and Borsa Istanbul shares, ETFs, funds and options in one portfolio.</span></span><svg width="56" height="32" viewBox="0 0 56 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 26l11-8 9 5 13-14 8 5L54 4"/></svg><span class="risk">Investments can go down as well as up; you can lose money.</span></a>
 <button class="cry" type="button" data-open="SwipeCrypto"><span><small>SwipeCrypto</small><b>Buy and hold crypto</b><span class="d">Bitcoin, Ethereum and more, next to your SwipeFinance balance.</span></span><span class="coins" aria-hidden="true"><i>₿</i><i>Ξ</i><i>₮</i></span><span class="risk">Crypto prices move fast; you can lose money.</span></button>
 </div>
 </section>
