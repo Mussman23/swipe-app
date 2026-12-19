@@ -205,7 +205,7 @@ sheet.addEventListener('keydown', e => { if (e.key !== 'Tab') return; const f = 
 /* ───────── building blocks ───────── */
 const bar = (title, right='') => `<div class="bar"><button class="ic" type="button" data-back aria-label="Back">${ico(I.back, 2)}</button><h1 id="h1" tabindex="-1">${title}</h1>${right}</div>`;
 const unread = () => S.inbox.filter(n => !n.read).length;
-const top = (title, right='') => `<div class="top"><div><span class="logo">swipe<i aria-hidden="true"></i> invest</span><h1 id="h1" tabindex="-1">${title}</h1></div><div class="topr">${right}<button class="ic bell" type="button" data-go="inbox" aria-label="Notifications${unread() ? ', ' + unread() + ' unread' : ''}">${ico(I.bell)}${unread() ? '<em aria-hidden="true"></em>' : ''}</button></div></div>`;
+const top = (title, right='') => `<div class="top"><div style="display:flex;align-items:center;gap:8px"><a class="ic" href="/" aria-label="Back to swipe home">${ico(I.back, 2)}</a><div><span class="logo">swipe<i aria-hidden="true"></i> invest</span><h1 id="h1" tabindex="-1">${title}</h1></div></div><div class="topr">${right}<button class="ic bell" type="button" data-go="inbox" aria-label="Notifications${unread() ? ', ' + unread() + ' unread' : ''}">${ico(I.bell)}${unread() ? '<em aria-hidden="true"></em>' : ''}</button></div></div>`;
 const LIVE = () => !S.sim.offline && navigator.onLine && !S.sim.stale;
 let lastUpd = new Date();
 const hhmmss = d => new Date(d.getTime() + 3 * 3600e3).toISOString().slice(11, 19);

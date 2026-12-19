@@ -88,7 +88,7 @@ sheet.addEventListener('keydown', e => { if (e.key !== 'Tab') return; const f = 
 const unread = () => S.inbox.filter(n => !n.read).length;
 const bar = (title, right='') => `<div class="bar"><button class="ic" type="button" data-back aria-label="Back">${ico(I.back, 2)}</button><h1 id="h1" tabindex="-1">${title}</h1>${right}</div>`;
 const bellBtn = () => `<button class="ic bell" type="button" data-go="inbox" aria-label="Notifications${unread() ? ', ' + unread() + ' unread' : ''}">${ico(I.bell)}${unread() ? '<em aria-hidden="true"></em>' : ''}</button>`;
-const top = (title, sub='swipe', right='') => `<div class="top"><div><span class="logo">${sub === 'swipe' ? 'swipe<i aria-hidden="true"></i>' : 'swipe<i aria-hidden="true"></i> ' + sub}</span><h1 id="h1" tabindex="-1">${title}</h1></div><div class="topr">${right}${bellBtn()}</div></div>`;
+const top = (title, sub='swipe', right='') => `<div class="top"><div style="display:flex;align-items:center;gap:8px"><a class="ic" href="/" aria-label="Back to swipe home">${ico(I.back, 2)}</a><div><span class="logo">${sub === 'swipe' ? 'swipe<i aria-hidden="true"></i>' : 'swipe<i aria-hidden="true"></i> ' + sub}</span><h1 id="h1" tabindex="-1">${title}</h1></div></div><div class="topr">${right}${bellBtn()}</div></div>`;
 const addrBtn = () => `<button type="button" class="addr" data-sheet="addr" aria-haspopup="dialog" aria-label="Deliver to ${esc(ADDR().label)}, ${esc(ADDR().area)}; change address"><small>Deliver to</small><b>${esc(ADDR().label)} · ${esc(ADDR().area)}</b></button>`;
 const note = t => `<p class="note">${t || 'Design sample: stores, prices, times and people are example values.'}</p>`;
 const stars = r => `<span aria-label="Rated ${r.toFixed(1)} out of 5">★ ${r.toFixed(1)}</span>`;

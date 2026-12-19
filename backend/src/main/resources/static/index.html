@@ -246,7 +246,7 @@ $('addNew').onclick=()=>{close();say('Opening new address form')};
 const SV='/services/#',INV='/invest/#';
 const TO={'swipe express':SV+'store/x-swipe','swipe market':SV+'mhome','swipe food':SV+'food','swipe ride':SV+'ride','swipe water':SV+'water','swipe flowers':SV+'flowers','SwipeCrypto':INV+'coin/BTC',
 'Opening account':SV+'account','Opening activity':SV+'orders','Opening notifications':SV+'inbox','Opening order tracking':SV+'orders','Opening search':SV+'search','Opening services':SV+'home'};
-const launch=(k,label)=>{say('Opening '+label);if(TO[k])window.open(TO[k],'_blank','noopener')};
+const launch=(k,label)=>{say('Opening '+label);if(TO[k])location.href=TO[k]};
 document.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o){if(!sel){say('Choose an address first');setTimeout(open,700);return}launch(o.dataset.open,o.dataset.open);return}
 const m=e.target.closest('[data-msg]');if(m){if(TO[m.dataset.msg])launch(m.dataset.msg,m.dataset.msg.replace(/^Opening /,''));else say(m.dataset.msg)}});
 }
