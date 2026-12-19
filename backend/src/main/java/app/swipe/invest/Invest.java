@@ -132,7 +132,7 @@ public class Invest {
   @Transactional
   public Map<String, Object> sendCrypto(UUID user, String symbol, BigDecimal qty, String network, String address) {
     Instrument a = instrument(symbol);
-    Object[] net = NETS.getOrDefault(symbol, Map.of()).get(network);
+    Object[] net = network == null ? null : NETS.getOrDefault(symbol, Map.of()).get(network);
     if (!"crypto".equals(a.kind()) || net == null) throw ApiException.invalid("sdAmt", "Choose a network.");
     if (!Money.positive(qty)) throw ApiException.invalid("sdAmt", "Enter an amount.");
     if (address == null || !address.trim().matches((String) net[1])) throw ApiException.invalid("sdTo", "This address is not valid for this network.");
@@ -168,6 +168,7 @@ public class Invest {
     String[] k = key == null ? new String[0] : key.split("\\|");
     if (k.length != 4 || !Set.of("lc", "lp", "cc", "csp", "cds", "pcs").contains(k[2])) throw ApiException.invalid("cLim", "Unknown contract.");
     Instrument a = instrument(k[0]);
+    if (!k[3].matches("\\d{1,6}(\\.\\d{1,2})?")) throw ApiException.invalid("cLim", "Unknown contract.");
     BigDecimal strike = new BigDecimal(k[3]);
     if (qty < 1 || qty > 100) throw ApiException.invalid("cLim", "Between 1 and 100 contracts.");
     if (!"stock".equals(a.kind()) && !"etf".equals(a.kind())) throw ApiException.invalid("cLim", "Options are for US stocks and ETFs.");
