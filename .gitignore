@@ -1,0 +1,7 @@
+node_modules/
+target/
+tests/test-results/
+tests/results.json
+tests/playwright-report/
+backend/.env
+*.log

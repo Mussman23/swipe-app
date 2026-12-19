@@ -1,0 +1,13 @@
+{
+  "name": "swipe-ui-tests",
+  "private": true,
+  "description": "Automated checks for the swipe UI standards (design system section 'UI standards').",
+  "scripts": {
+    "test": "playwright test --trace off",
+    "test:report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.10.2",
+    "@playwright/test": "1.63.0"
+  }
+}

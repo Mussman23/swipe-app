@@ -1,0 +1,34 @@
+spring:
+  application.name: swipe
+  # Local secrets (DATABASE_URL, DATABASE_USER, DATABASE_PASSWORD, JWT_SECRET) can live in backend/.env (git-ignored).
+  config.import: optional:file:.env[.properties]
+  datasource:
+    # Neon: jdbc:postgresql://<host>/swipe?sslmode=require  (set DATABASE_URL, DATABASE_USER, DATABASE_PASSWORD)
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/swipe}
+    username: ${DATABASE_USER:swipe}
+    password: ${DATABASE_PASSWORD:swipe}
+    hikari:
+      maximum-pool-size: ${DB_POOL:5}
+  flyway:
+    enabled: true
+  jackson:
+    default-property-inclusion: always
+
+server:
+  port: ${PORT:8080}
+  compression.enabled: true
+  error.include-message: always
+
+swipe:
+  jwt:
+    secret: ${JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}
+    ttl: P30D
+  dev:
+    client-money-writes: ${DEV_MONEY_WRITES:false}
+
+springdoc:
+  swagger-ui.path: /api/docs
+  api-docs.path: /api/openapi.json
+
+management:
+  endpoints.web.exposure.include: health

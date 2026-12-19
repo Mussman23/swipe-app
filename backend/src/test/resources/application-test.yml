@@ -1,0 +1,10 @@
+spring:
+  datasource:
+    url: ${TEST_DATABASE_URL:jdbc:postgresql://localhost:5432/swipe_test}
+    username: ${TEST_DATABASE_USER:swipe}
+    password: ${TEST_DATABASE_PASSWORD:swipe}
+  flyway:
+    clean-disabled: false
+swipe:
+  dev:
+    client-money-writes: false

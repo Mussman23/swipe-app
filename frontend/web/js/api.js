@@ -1,0 +1,147 @@
+/* swipe API client — guest session, state sync and money commands for the web apps.
+ * Load order on every app page: api.js, API.init(app), the app script, which ends with API.attach(...).
+ * The app paints at once from this device's copy; the server's copy (if newer) and the balances follow.
+ * Money is never trusted from the page: balances and holdings are overwritten from the server
+ * (API.fix) before every save, and each money action goes through API.cmd first. */
+(() => {
+  const KEYS = {svc: 'swipe.svc', fin: 'swipe.fin2', inv: 'swipe.inv'};
+  const APP_OF = Object.fromEntries(Object.entries(KEYS).map(([a, k]) => [k, a]));
+  const TOKEN = 'swipe.auth', USER = 'swipe.user', REV = a => 'swipe.rev.' + a;
+  const ls = window.localStorage, rawSet = Storage.prototype.setItem;
+  const API = window.API = {online: /^https?:$/.test(location.protocol), cfg: {}, overlay: null, app: null, user: null, ready: false};
+
+  const get = k => { try { return JSON.parse(ls.getItem(k) || 'null'); } catch (e) { return null; } };
+  const put = (k, v) => rawSet.call(ls, k, typeof v === 'string' ? v : JSON.stringify(v));
+
+  /* ── HTTP ── */
+  async function req(method, path, body, retry = true) {
+    const h = {'Accept': 'application/json'};
+    if (body !== undefined) h['Content-Type'] = 'application/json';
+    const t = tok(); if (t) h.Authorization = 'Bearer ' + t;
+    let r;
+    try { r = await fetch(path, {method, headers: h, body: body === undefined ? undefined : JSON.stringify(body)}); }
+    catch (e) { throw {status: 0, message: 'No connection. Check your internet and try again.'}; }
+    if (r.status === 401 && retry && !path.startsWith('/api/auth/')) { API.token = null; ls.removeItem(TOKEN); await session(); return req(method, path, body, false); }
+    const j = r.status === 204 ? {} : await r.json().catch(() => ({}));
+    if (!r.ok) throw {status: r.status, code: j.code, field: j.field, message: j.detail || 'Something went wrong. Try again.'};
+    return j;
+  }
+  API.req = req;
+
+  // The token is kept in memory too: a page that clears localStorage keeps its session.
+  const tok = () => { if (!API.token) API.token = ls.getItem(TOKEN); else if (!ls.getItem(TOKEN)) put(TOKEN, API.token); return API.token; };
+  async function session() {
+    if (tok()) return;
+    const j = await req('POST', '/api/auth/guest');
+    API.token = j.token; put(TOKEN, j.token); put(USER, j.user); API.user = j.user;
+  }
+  API.signIn = async (username, password) => { const j = await req('POST', '/api/auth/login', {username, password}); signedIn(j); return j.user; };
+  API.register = async (name, username, password) => { const j = await req('POST', '/api/auth/register', {name, username, password}); signedIn(j); return j.user; };
+  API.signOut = () => { API.token = null; [TOKEN, USER, ...Object.values(KEYS), ...Object.keys(KEYS).map(REV)].forEach(k => ls.removeItem(k)); };
+  API.me = () => get(USER);
+  function signedIn(j) {
+    // A different account: drop the previous account's cached state so nothing leaks between accounts.
+    const prev = get(USER); if (!prev || prev.id !== j.user.id) [...Object.values(KEYS), ...Object.keys(KEYS).map(REV)].forEach(k => ls.removeItem(k));
+    API.token = j.token; put(TOKEN, j.token); put(USER, j.user); API.user = j.user;
+  }
+
+  /* ── protected fields: the server's balances and holdings win ── */
+  const near = (a, b) => Math.abs((+a || 0) - (+b || 0)) < 0.005;
+  function overlay(app, S, o) {
+    if (!o || !S) return S;
+    const m = o.balances.main || {}, iv = o.balances.invest || {}, vl = o.balances.vaults || {};
+    if (app === 'svc') S.balance = m.TRY;
+    if (app === 'fin') { S.bal = {TRY: m.TRY, USD: m.USD, EUR: m.EUR, XAU: m.XAU}; (S.vaults || []).forEach(v => { if (v.id in vl) v.have = vl[v.id]; }); }
+    if (app === 'inv') { S.cashTRY = iv.TRY; S.cashUSD = iv.USD; S.cashEUR = iv.EUR; if (o.positions) { const keep = S.pos || {}; S.pos = {}; for (const [k, p] of Object.entries(o.positions)) S.pos[k] = {...(keep[k] || {}), q: p.q, c: p.c}; } }
+    return S;
+  }
+  API.fix = S => { if (API.ready && API.overlay) overlay(API.app, S, API.overlay); return S; };
+
+  /** Test and development servers only: a test that edits balances in local state moves the ledger too. */
+  function devMoney(app, doc) {
+    if (!API.cfg.devMoneyWrites || !API.overlay) return;
+    const m = API.overlay.balances.main, iv = API.overlay.balances.invest, body = {};
+    if (app === 'svc' && !near(doc.balance, m.TRY)) body.main = {TRY: doc.balance};
+    if (app === 'fin' && doc.bal && Object.keys(doc.bal).some(c => !near(doc.bal[c], m[c]))) body.main = doc.bal;
+    if (app === 'inv' && ['TRY', 'USD', 'EUR'].some(c => !near(doc['cash' + c], iv[c]))) body.invest = {TRY: doc.cashTRY, USD: doc.cashUSD, EUR: doc.cashEUR};
+    if (!body.main && !body.invest) return;
+    const x = new XMLHttpRequest(); x.open('POST', '/api/dev/balances', false);
+    x.setRequestHeader('Content-Type', 'application/json'); x.setRequestHeader('Authorization', 'Bearer ' + tok());
+    try { x.send(JSON.stringify(body)); if (x.status === 200) API.overlay.balances = JSON.parse(x.responseText).balances; } catch (e) {}
+  }
+
+  /* ── state sync: every save goes to the server; revisions only move forward ── */
+  let timer = null, inflight = null;
+  Storage.prototype.setItem = function (k, v) {
+    rawSet.call(this, k, v);
+    const app = this === ls && APP_OF[k];
+    if (!app || !API.ready || app !== API.app) return;
+    const doc = (() => { try { return JSON.parse(v); } catch (e) { return null; } })(); if (!doc) return;
+    devMoney(app, doc);
+    put(REV(app), String((+ls.getItem(REV(app)) || 0) + 1));
+    clearTimeout(timer); timer = setTimeout(push, 250);
+  };
+  async function push() {
+    if (inflight) { await inflight.catch(() => {}); }
+    const app = API.app, doc = get(KEYS[app]), rev = +ls.getItem(REV(app)) || 0;
+    if (!doc) return;
+    inflight = req('PUT', '/api/state/' + app, {doc, rev}).then(r => { API.overlay = {balances: r.balances, positions: r.positions}; }).catch(e => console.warn('swipe sync', e));
+    return inflight;
+  }
+  addEventListener('pagehide', () => {
+    if (!API.ready || !timer) return; clearTimeout(timer); timer = null;
+    const app = API.app, doc = get(KEYS[app]); if (!doc) return;
+    fetch('/api/state/' + app, {method: 'PUT', keepalive: true, headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + tok()},
+      body: JSON.stringify({doc, rev: +ls.getItem(REV(app)) || 0})}).catch(() => {});
+  });
+
+  /* ── money commands ── */
+  API.toast = m => { const t = document.getElementById('toast'); if (!t) return; t.textContent = m; t.classList.add('on'); clearTimeout(API._tt); API._tt = setTimeout(() => t.classList.remove('on'), 4000); };
+  /**
+   * POST a money action. Resolves to the server's answer, or null after showing the error under its field
+   * (showErr(field, message)) or as a toast. Offline (file://) it resolves {offline:true} so the prototype logic runs.
+   * opts.soft: never blocks the action. opts.softMissing: a 404 does not block (sample orders that exist only in the browser, ?demo=full).
+   */
+  API.cmd = async (path, body, showErr, opts = {}) => {
+    if (API.online && !API.ready) await readyP;
+    if (!API.online || !API.ready) return {offline: true};
+    try {
+      const r = await req('POST', path, body);
+      if (r.balances) API.overlay = {balances: r.balances, positions: r.positions || API.overlay?.positions};
+      return r;
+    } catch (e) {
+      if (opts.soft || (opts.softMissing && e.status === 404)) { console.warn('swipe', path, e); return {soft: true}; }
+      const f = e.field && document.getElementById(e.field + 'Err');
+      if (f && showErr) showErr(e.field, e.message); else API.toast(e.message);
+      return null;
+    }
+  };
+
+  /* ── start: the app paints at once from this device's copy; the server's copy and balances follow ── */
+  let readyResolve; const readyP = new Promise(r => { readyResolve = r; });
+  API.whenReady = () => readyP;
+  /** Called by the page before its app script, so the app reads the right local copy. */
+  API.init = app => { API.app = app; };
+  /** Called at the end of the app script with access to its state and renderer. */
+  API.attach = (getS, rerender) => { API._getS = getS; API._rerender = rerender; sync(); };
+  async function sync() {
+    const app = API.app;
+    try {
+      if (!API.online) return;
+      API.cfg = await req('GET', '/api/config');
+      await session(); API.user = get(USER);
+      if (!KEYS[app]) return;
+      const s = await req('GET', '/api/state/' + app);
+      API.overlay = {balances: s.balances, positions: s.positions};
+      const lrev = +ls.getItem(REV(app)) || 0, S = API._getS(), before = JSON.stringify(S);
+      if (s.doc && s.rev > lrev) { Object.assign(S, s.doc); put(REV(app), String(s.rev)); }
+      overlay(app, S, API.overlay);
+      put(KEYS[app], S);
+      API.ready = true;
+      if (lrev > s.rev) push();
+      // Repaint only when the server changed something, so typing on the first screen is not wiped.
+      if (JSON.stringify(S) !== before && API._rerender) API._rerender();
+    } catch (e) { console.warn('swipe: working offline', e); }
+    finally { readyResolve(); }
+  }
+})();

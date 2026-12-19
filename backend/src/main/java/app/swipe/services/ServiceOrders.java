@@ -1,0 +1,229 @@
+package app.swipe.services;
+
+import app.swipe.common.ApiException;
+import app.swipe.common.Money;
+import app.swipe.ledger.Ledger;
+import app.swipe.ledger.Ledger.Posting;
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
+
+/** Orders for food, express, market, water, flowers and rides: price check, payment, cancel, refunds. */
+@Service
+public class ServiceOrders {
+  static final String NO_BALANCE = "Not enough balance. Choose the card or add money in SwipeFinance.";
+  private static final Map<String, Double> RIDE_MULT = Map.of("swipe", 1.0, "comfort", 1.35, "xl", 1.7, "taxi", 0.95, "wait", 0.82, "assist", 1.0);
+  private static final long RIDE_SEARCH_MS = 6000, RIDE_FREE_CANCEL_MS = 120000;
+  private static final BigDecimal RIDE_CANCEL_FEE = new BigDecimal("40");
+  private static final Set<Integer> RIDE_TIPS = Set.of(20, 40, 60);
+
+  private final JdbcClient db;
+  private final Catalog catalog;
+  private final Pricing pricing;
+  private final Ledger ledger;
+  private final ObjectMapper json;
+
+  public ServiceOrders(JdbcClient db, Catalog catalog, Pricing pricing, Ledger ledger, ObjectMapper json) {
+    this.db = db;
+    this.catalog = catalog;
+    this.pricing = pricing;
+    this.ledger = ledger;
+    this.json = json;
+  }
+
+  public record Place(String id, String store, List<Pricing.Line> lines, String mode, BigDecimal tip, String promoCode,
+                      String pay, String sched, boolean plus, BigDecimal total, Map<String, Object> extra) {}
+
+  public record Ride(String id, String type, double km, int stops, boolean surge, String pay, String sched, String title,
+                     BigDecimal fare, Map<String, Object> extra) {}
+
+  @Transactional
+  public Map<String, Object> place(UUID user, Place p) {
+    Catalog.Store st = catalog.store(p.store());
+    Catalog.Config cfg = catalog.config(st.svc());
+    checkId(user, p.id(), cfg.prefix());
+    String mode = "pickup".equals(p.mode()) || st.pickup() ? "pickup" : "delivery";
+    if (st.closed() != null && p.sched() == null) throw ApiException.invalid("slot", st.name() + " is closed now. Choose a time.");
+    BigDecimal promo = null;
+    if (p.promoCode() != null && !p.promoCode().isBlank()) {
+      if (!"SWIPE50".equals(p.promoCode().trim().toUpperCase())) throw ApiException.invalid("promo", "This code is not valid or has expired.");
+      long used = db.sql("select count(*) from service_orders where user_id = ? and svc = ? and promo > 0").params(user, st.svc()).query(Long.class).single();
+      if (used > 0) throw ApiException.invalid("promo", "This code is for your first order in this service.");
+      promo = new BigDecimal("50");
+    }
+    Pricing.Quote q = pricing.quote(cfg, st, p.lines(), mode, p.tip(), promo, p.plus());
+    if (p.total() != null && q.total().subtract(p.total()).abs().compareTo(new BigDecimal("0.01")) > 0) {
+      throw new ApiException(HttpStatus.CONFLICT, "price_changed", "pay",
+          "Prices changed. The total is now " + Money.tl(q.total()) + ". Check your basket and try again.");
+    }
+    String pay = payMethod(p.pay(), cfg.payAtDoor());
+    db.sql("""
+        insert into service_orders (user_id, id, svc, store_id, title, mode, pay, subtotal, delivery, fees, tip, promo, total, scheduled, stage_ms, extra)
+        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)""")
+        .params(user, p.id(), st.svc(), st.id(), st.name(), mode, pay, q.sub(), q.delivery(), q.fees(), q.tip(), q.promo(), q.total(),
+            p.sched(), cfg.stageMs(), json.writeValueAsString(p.extra() == null ? Map.of() : p.extra())).update();
+    int n = 0;
+    for (Pricing.PricedLine l : q.lines()) {
+      String key = l.line().k() != null ? l.line().k() : l.item().id() + "#" + (n++);
+      db.sql("insert into service_order_lines (user_id, order_id, line_key, item_id, qty, opts, unit_price) values (?, ?, ?, ?, ?, ?::jsonb, ?)")
+          .params(user, p.id(), key, l.item().id(), l.line().q(), json.writeValueAsString(l.line().opts() == null ? Map.of() : l.line().opts()), l.unit()).update();
+    }
+    if ("balance".equals(pay)) {
+      ledger.post(user, Posting.main("TRY"), q.total().negate(), category(st.svc()), "swipe " + cfg.name().toLowerCase() + " · " + st.name(),
+          "service_order", p.id(), "pay", NO_BALANCE);
+    }
+    return Map.of("id", p.id(), "total", q.total(), "sub", q.sub(), "delivery", q.delivery(), "fees", q.fees(), "promo", q.promo(),
+        "balances", ledger.balances(user));
+  }
+
+  @Transactional
+  public Map<String, Object> ride(UUID user, Ride r) {
+    checkId(user, r.id(), "R");
+    Double mult = RIDE_MULT.get(r.type());
+    if (mult == null) throw ApiException.invalid("ride", "Choose a ride type.");
+    if (r.km() <= 0 || r.km() > 250) throw ApiException.invalid("ride", "Pick-up and drop-off are the same place.");
+    if ("cash".equals(r.pay()) && !"taxi".equals(r.type())) throw ApiException.invalid("ride", "Cash is for taxis only. Choose another way to pay.");
+    BigDecimal fare = rideFare(r.km(), r.stops(), mult, r.surge());
+    if (r.fare() != null && fare.compareTo(r.fare()) != 0) {
+      throw new ApiException(HttpStatus.CONFLICT, "price_changed", "ride", "The price changed to " + Money.tl(fare) + ". Check it and request again.");
+    }
+    String pay = "cash".equals(r.pay()) ? "cash" : payMethod(r.pay(), false);
+    db.sql("""
+        insert into service_orders (user_id, id, svc, title, mode, pay, subtotal, total, scheduled, stage_ms, extra, placed_at)
+        values (?, ?, 'ride', ?, 'ride', ?, ?, ?, ?, 15000, ?::jsonb, ?)""")
+        .params(user, r.id(), r.title() == null ? "Ride" : r.title(), pay, fare, fare, r.sched(),
+            json.writeValueAsString(r.extra() == null ? Map.of() : r.extra()), Timestamp.from(Instant.now().plusMillis(RIDE_SEARCH_MS))).update();
+    if ("balance".equals(pay)) {
+      ledger.post(user, Posting.main("TRY"), fare.negate(), "Transport", "swipe ride", "service_order", r.id(), "ride", "Not enough balance. Choose the card.");
+    }
+    return Map.of("id", r.id(), "total", fare, "balances", ledger.balances(user));
+  }
+
+  /** Same formula as fare() in ride.js: base + distance + time + stops, times the ride type, rounded to ₺5. */
+  static BigDecimal rideFare(double km, int stops, double mult, boolean surge) {
+    double t = km * 3.2 + 6;
+    double base = 45 + km * 24 + t * 3.5 + stops * 25;
+    return BigDecimal.valueOf(Math.round(base * mult * (surge ? 1.4 : 1) / 5) * 5L);
+  }
+
+  @Transactional
+  public Map<String, Object> cancel(UUID user, String id) {
+    var o = order(user, id);
+    if (!"placed".equals(o.status)) throw ApiException.conflict("not_cancellable", "This order is already cancelled.");
+    long age = Instant.now().toEpochMilli() - o.placedAt.toEpochMilli();
+    BigDecimal fee = BigDecimal.ZERO;
+    if ("ride".equals(o.svc)) {
+      if (o.sched == null && age > RIDE_FREE_CANCEL_MS + 5000) fee = RIDE_CANCEL_FEE.min(o.total);
+    } else if (o.sched == null && Math.floorDiv(age, o.stageMs) > 0) {
+      throw ApiException.conflict("not_cancellable", "The store has started on your order, so it can not be cancelled now. Use help instead.");
+    }
+    db.sql("update service_orders set status = 'cancelled' where user_id = ? and id = ?").params(user, id).update();
+    BigDecimal back = o.total.subtract(o.refunded).subtract(fee);
+    if ("balance".equals(o.pay) && back.signum() > 0) {
+      ledger.post(user, Posting.main("TRY"), back, "Refunds", o.title + " cancelled", "service_order", id, null, null);
+    }
+    return Map.of("refunded", back.max(BigDecimal.ZERO), "fee", fee, "balances", ledger.balances(user));
+  }
+
+  /** Help: refund chosen lines (missing, wrong, damaged) or the delivery fee (very late) to the balance at once. */
+  @Transactional
+  public Map<String, Object> refund(UUID user, String id, String kind, List<String> lineKeys) {
+    var o = order(user, id);
+    if ("cancelled".equals(o.status)) throw ApiException.conflict("cancelled", "This order was cancelled and refunded.");
+    BigDecimal amt;
+    if ("late".equals(kind)) {
+      amt = o.delivery.min(o.total);
+    } else if (Set.of("missing", "wrong", "quality", "damaged").contains(kind)) {
+      if (lineKeys == null || lineKeys.isEmpty()) throw ApiException.invalid("help", "Choose at least one item.");
+      amt = BigDecimal.ZERO;
+      for (String k : lineKeys) {
+        var row = db.sql("select unit_price * qty, refunded from service_order_lines where user_id = ? and order_id = ? and line_key = ? for update")
+            .params(user, id, k).query((rs, i) -> new Object[] {rs.getBigDecimal(1), rs.getBoolean(2)}).optional()
+            .orElseThrow(() -> ApiException.invalid("help", "That item is not in this order."));
+        if ((boolean) row[1]) continue;
+        amt = amt.add((BigDecimal) row[0]);
+        db.sql("update service_order_lines set refunded = true where user_id = ? and order_id = ? and line_key = ?").params(user, id, k).update();
+      }
+    } else {
+      amt = BigDecimal.ZERO;
+    }
+    amt = amt.min(o.total.subtract(o.refunded)).max(BigDecimal.ZERO);
+    if (amt.signum() > 0) {
+      db.sql("update service_orders set refunded = refunded + ? where user_id = ? and id = ?").params(amt, user, id).update();
+      ledger.post(user, Posting.main("TRY"), amt, "Refunds", o.title + " refund", "service_order", id, null, null);
+    }
+    return Map.of("refunded", amt, "balances", ledger.balances(user));
+  }
+
+  /** Ride after it started: change destination (pay the difference) or add a tip once. */
+  @Transactional
+  public Map<String, Object> rideChange(UUID user, String id, BigDecimal newFare, BigDecimal tip) {
+    var o = order(user, id);
+    if (!"ride".equals(o.svc) || !"placed".equals(o.status)) throw ApiException.conflict("not_ride", "This ride can not be changed.");
+    BigDecimal extra = BigDecimal.ZERO;
+    if (newFare != null) {
+      BigDecimal diff = newFare.subtract(o.total);
+      if (diff.signum() < 0 || diff.compareTo(new BigDecimal("5000")) > 0) throw ApiException.invalid("ride", "The new price is not valid.");
+      db.sql("update service_orders set total = ? where user_id = ? and id = ?").params(newFare, user, id).update();
+      extra = diff;
+    }
+    if (tip != null && tip.signum() > 0) {
+      if (!RIDE_TIPS.contains(tip.intValue()) || o.tip.signum() > 0) throw ApiException.invalid("tip", "Choose one of the tip amounts.");
+      db.sql("update service_orders set tip = ? where user_id = ? and id = ?").params(tip, user, id).update();
+      extra = extra.add(tip);
+    }
+    if ("balance".equals(o.pay) && extra.signum() > 0) {
+      ledger.post(user, Posting.main("TRY"), extra.negate(), "Transport", "swipe ride", "service_order", id, "ride", NO_BALANCE);
+    }
+    return Map.of("charged", extra, "balances", ledger.balances(user));
+  }
+
+  public List<Map<String, Object>> list(UUID user) {
+    return db.sql("select id, svc, title, total, refunded, status, pay, placed_at from service_orders where user_id = ? order by placed_at desc limit 200")
+        .param(user).query((rs, i) -> Map.<String, Object>of("id", rs.getString(1), "svc", rs.getString(2), "title", rs.getString(3),
+            "total", rs.getBigDecimal(4), "refunded", rs.getBigDecimal(5), "status", rs.getString(6), "pay", rs.getString(7),
+            "placedAt", rs.getTimestamp(8).toInstant())).list();
+  }
+
+  private record Order(String svc, String title, String pay, String status, BigDecimal total, BigDecimal delivery,
+                       BigDecimal tip, BigDecimal refunded, String sched, long stageMs, Instant placedAt) {}
+
+  private Order order(UUID user, String id) {
+    return db.sql("select svc, title, pay, status, total, delivery, tip, refunded, scheduled, stage_ms, placed_at from service_orders where user_id = ? and id = ? for update")
+        .params(user, id).query((rs, i) -> new Order(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
+            rs.getBigDecimal(5), rs.getBigDecimal(6), rs.getBigDecimal(7), rs.getBigDecimal(8), rs.getString(9), rs.getLong(10),
+            rs.getTimestamp(11).toInstant())).optional().orElseThrow(() -> ApiException.notFound("Order " + id));
+  }
+
+  private void checkId(UUID user, String id, String prefix) {
+    if (id == null || !id.matches("[A-Z]-\\d{6}") || !id.startsWith(prefix + "-")) throw ApiException.invalid("id", "Order number is not valid.");
+    if (db.sql("select count(*) from service_orders where user_id = ? and id = ?").params(user, id).query(Long.class).single() > 0) {
+      throw ApiException.conflict("duplicate", "This order was already placed.");
+    }
+  }
+
+  private static String payMethod(String pay, boolean doorAllowed) {
+    if ("door".equals(pay) && !doorAllowed) throw ApiException.invalid("pay", "Pay at the door is not available here.");
+    if (!Set.of("balance", "card", "door").contains(pay)) throw ApiException.invalid("pay", "Choose how to pay.");
+    return pay;
+  }
+
+  private static String category(String svc) {
+    return switch (svc) {
+      case "food" -> "Eating out";
+      case "express", "water" -> "Groceries";
+      case "flowers" -> "Gifts";
+      default -> "Shopping";
+    };
+  }
+
+}

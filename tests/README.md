@@ -1,0 +1,68 @@
+# swipe UI tests
+
+Automated checks for the **swipe UI standards** (design system: https://claude.ai/artifact/GYwAtRq7eW2P8FRGndSkDW, section "UI standards").
+Each test title starts with the rule ID it checks (A2, V1, P1 …). Rules marked *review* in the standards are checked by a person, not here.
+
+## Run
+
+```bash
+npm install
+npx playwright install chromium   # skip if Chromium is already installed
+# default target: ../01-prototypes/swipe-home.html
+npx playwright test --trace off
+# any other screen (file or URL):
+SWIPE_URL=file:///abs/path/new-screen.html npx playwright test --trace off
+SWIPE_URL=http://localhost:3000/ npx playwright test --trace off
+```
+
+Reference device: Pixel 7 (Chromium). Layout tests also run at 360, 390, 440 and 1280px.
+
+## What a screen must provide for the tests
+
+| Hook | Used by |
+| --- | --- |
+| `<html lang="en">`, viewport meta with `viewport-fit=cover` | C1, L4 |
+| `<nav>` tab bar (last `<nav>` on the page), current item `aria-current="page"` | L3 |
+| Bottom sheet: trigger `aria-haspopup="dialog"`, sheet `role="dialog" aria-modal="true"` | P1, P5 |
+| Carousel: container `aria-roledescription="carousel"`, slides `aria-roledescription="slide"`, one dot per slide with `aria-current` | P2, P3 |
+| Toast: `role="status"`; something with `data-msg` that raises one | P4 |
+| Small controls allowed at 24px (carousel dots only): wrap them in `data-ds-target="24"` | A2 |
+| The 440px app frame carries `data-ds-frame` | V4 |
+| Names and acronyms allowed to be capitalised mid-phrase: `<meta name="ds-proper-nouns" content="Elif,IBAN,…">` | C1 |
+| Multi-screen flows: each screen opens from its hash (`flow.html#amount`), so the suite runs once per screen | all |
+
+Pattern tests (tab bar, sheet, carousel, toast, address picker, crypto risk line) skip themselves when the screen has no such pattern.
+
+## Flow tests
+
+`tests/flow-finance.spec.ts` (FIN1–FIN9) walks the SwipeFinance current account: account opening with identity-number check, new IBAN with inline errors, transfer limits and the scam warning, bill payment, card freeze, dispute, exchange with risk line, savings goal, hidden balances. Target: `FINANCE_URL` or `../01-prototypes/swipe-finance.html`. For the standards suite add `?demo=on` to skip account opening, for example `SWIPE_URL='file:///…/swipe-finance.html?demo=on#cards'`.
+
+`tests/flow-services.spec.ts` (SV1–SV14) walks swipe services: food options, checkout, tip, cancel refund, dietary filter, express minimum, replacements and age check, photo list, market variants, per-seller shipping, instalments, price alert, ride PIN and safety, cash only for taxis, water subscription, flower recipient checks, help refund, one search, activity. Target: `SERVICES_URL` or `../01-prototypes/swipe-services.html`. For the standards suite add `?demo=full` to seed baskets and orders in every state (`F-100201` live food order, `R-100300` live ride), and `&theme=dark` for the dark theme.
+
+`tests/flow-invest.spec.ts` (INV1–INV22) walks SwipeFinance invest: risk profile gate, order ticket errors and review, options approval and quiz, payoff numbers, futures leverage gate, signed gains and losses, alerts, AI labels, no celebration, keyboard chart reading, portfolio chart = total, confirmed cancel, account opening with W-8BEN, offline pause, rejected far limit, Max chip, watchlists, opt-in dark theme. Target: `INVEST_URL` or `../01-prototypes/swipe-invest.html`. To run the standards suite on a ticket screen, add `?demo=pro` (risk profile and level 3 already set), for example `SWIPE_URL='file:///…/swipe-invest.html?demo=pro#order/NVDA/buy'`. Add `&sim=offline`, `&sim=stale`, `&sim=halt` or `&theme=dark` to test those states; V1 and V4 then check against the dark token values.
+
+```bash
+for s in home payments cards insights send amount/elif bills fx vaults txs card/c1 profile; do
+  SWIPE_URL="file:///abs/01-prototypes/swipe-finance.html?demo=on#$s" npx playwright test tests/standards.spec.ts --trace off
+done
+```
+
+## Token check
+
+`tests/tokens.json` is a copy of the design system's `project/tokens.json`. When tokens change, copy the file again; V1 fails on any colour that is not a token.
+
+## Last run (18 Dec 2026, swipe home landing)
+
+- Before the fixes: 28 of 32 passed. Failing: A2 (carousel dots 24px, not marked), A7 ("Free" tag 10.5px), P1 (focus could leave the address sheet), P4 (toast hid after 1.8 s).
+- After the fixes in the landing: 32 of 32 passed.
+
+## SwipeFinance flow (19 Dec 2026)
+
+- Standards suite on all 9 screens: every applicable test passes (25 to 28 per screen, the rest skip for missing patterns). First run caught inputs without a 2px focus outline (A3), a missing sample note (C4), and a false C3 match across lines in the test itself; all fixed.
+- Flow suite: 7 of 7 passed.
+
+## Against the Spring Boot backend (19 Dec 2026)
+
+The suites run unchanged against the served app (`http://localhost:8080/services/` and so on) with four small edits: SV12, SV14, INV13 and INV21 read local state right after a click; now that the click waits for the server, they first wait for the next screen or the toast. Start the app with `SPRING_PROFILES_ACTIVE=dev` so tests that set balances in local state (FIN3) also move the ledger.
+
+Last run: 45/45 flow tests (twice), standards suite on 38 screens (home, account, 9 services, 16 finance, 10 invest): all applicable tests pass.
