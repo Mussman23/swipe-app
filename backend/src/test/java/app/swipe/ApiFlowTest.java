@@ -149,12 +149,12 @@ class ApiFlowTest {
   @Test
   void registerKeepsGuestDataAndLoginWorks() throws Exception {
     call("POST", "/api/finance/bills/gas/pay", null);
-    String username = "user" + System.nanoTime();
-    Res reg = call("POST", "/api/auth/register", java.util.Map.of("name", "Samet Test", "username", username, "password", "correct horse"));
+    String email = "user" + System.nanoTime() + "@example.com";
+    Res reg = call("POST", "/api/auth/register", java.util.Map.of("name", "Samet Test", "email", email, "password", "correct horse"));
     assertEquals(200, reg.status(), reg.body().toString());
     token = null;
-    assertEquals(401, call("POST", "/api/auth/login", java.util.Map.of("username", username, "password", "wrong pass")).status());
-    Res login = call("POST", "/api/auth/login", java.util.Map.of("username", username.toUpperCase(java.util.Locale.ROOT), "password", "correct horse"));
+    assertEquals(401, call("POST", "/api/auth/login", java.util.Map.of("email", email, "password", "wrong pass")).status());
+    Res login = call("POST", "/api/auth/login", java.util.Map.of("email", email.toUpperCase(java.util.Locale.ROOT), "password", "correct horse"));
     token = login.body().path("token").asString();
     assertEquals(12480.50 - 1240.75, call("GET", "/api/wallet", null).body().path("main").path("TRY").asDouble(), 0.001);
   }

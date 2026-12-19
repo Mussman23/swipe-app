@@ -24,7 +24,7 @@ cp .env.example .env        # then fill in DATABASE_URL, DATABASE_USER, DATABASE
 
 Open http://localhost:8080 (super app home), `/services/`, `/finance/`, `/invest/`, `/account/`. API docs: http://localhost:8080/api/docs.
 
-The first start creates the tables and loads the catalogue (Flyway). Every visitor gets a guest account with sample money at once; **Account → Create account** keeps that data under a username and password.
+The first start creates the tables and loads the catalogue (Flyway). Every visitor gets a guest account with sample money at once; **Account → Create account** keeps that data under an email and password.
 
 After changing anything in `frontend/`, run `frontend/build.sh` (Git Bash on Windows) and restart.
 

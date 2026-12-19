@@ -35,8 +35,8 @@
     const j = await req('POST', '/api/auth/guest');
     API.token = j.token; put(TOKEN, j.token); put(USER, j.user); API.user = j.user;
   }
-  API.signIn = async (username, password) => { const j = await req('POST', '/api/auth/login', {username, password}); signedIn(j); return j.user; };
-  API.register = async (name, username, password) => { const j = await req('POST', '/api/auth/register', {name, username, password}); signedIn(j); return j.user; };
+  API.signIn = async (email, password) => { const j = await req('POST', '/api/auth/login', {email, password}); signedIn(j); return j.user; };
+  API.register = async (name, email, password) => { const j = await req('POST', '/api/auth/register', {name, email, password}); signedIn(j); return j.user; };
   API.signOut = () => { API.token = null; [TOKEN, USER, ...Object.values(KEYS), ...Object.keys(KEYS).map(REV)].forEach(k => ls.removeItem(k)); };
   API.me = () => get(USER);
   function signedIn(j) {
