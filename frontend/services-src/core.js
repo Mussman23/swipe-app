@@ -348,9 +348,12 @@ after.help = id => { sheet.dataset.ctx = id; document.querySelectorAll('[data-hi
   $('helpGo').addEventListener('click', async () => { const o = S.orders.find(x => x.id === id); if (!HP.kind) return showErr('help', 'Choose what went wrong.');
     const sel = (o.lines || []).filter(l => HP.items[l.k]); if (['missing', 'wrong', 'quality'].includes(HP.kind) && !sel.length) return showErr('help', 'Choose at least one item.');
     const amt = HP.kind === 'late' ? Math.min(o.del || 0, o.total) : sel.reduce((a, l) => a + unitPrice(l) * l.q, 0);
-    if (!(await API.cmd('/api/services/orders/' + o.id + '/refund', {kind:HP.kind, lines:sel.map(l => l.k)}, showErr, {softMissing:true}))) return;
-    if (amt > 0) { S.balance += amt; o.refund = (o.refund || 0) + amt; }
-    save(); openSheet(`<h2 id="sheetT">${amt > 0 ? 'Refund sent' : 'We got your message'}</h2><p class="body">${amt > 0 ? `${tl(amt)} is back in your SwipeFinance balance now. You do not need to send anything back.` : 'Support will reply in the app within a few minutes.'}</p><button type="button" class="btn primary full" data-go="track/${id}" style="margin-top:12px">Done</button>`); HP = {}; }); };
+    const srv = await API.cmd('/api/services/orders/' + o.id + '/refund', {kind:HP.kind, lines:sel.map(l => l.k)}, showErr, {softMissing:true}); if (!srv) return;
+    /* money goes back the way it was paid: balance now, card in 3–5 working days, cash at the door through support */
+    const to = srv.to || (o.pay === 'balance' ? 'balance' : o.pay === 'card' ? 'card' : 'support'); const got = srv.refunded != null ? +srv.refunded : amt;
+    if (got > 0) { if (to === 'balance') S.balance += got; o.refund = (o.refund || 0) + got; }
+    const msg = to === 'balance' ? `${tl(got)} is back in your SwipeFinance balance now.` : to === 'card' ? `${tl(got)} goes back to your card in 3–5 working days.` : `Support will call you to return ${tl(got)} paid in cash.`;
+    save(); openSheet(`<h2 id="sheetT">${got > 0 ? (to === 'balance' ? 'Refund sent' : 'Refund on its way') : 'We got your message'}</h2><p class="body">${got > 0 ? msg + ' You do not need to send anything back.' : 'Support will reply in the app within a few minutes.'}</p><button type="button" class="btn primary full" data-go="track/${id}" style="margin-top:12px">Done</button>`); HP = {}; }); };
 SHEETS.chat = () => { const msgs = [['them', 'Hi, this is Deniz from swipe support. How can I help?']];
   const paint = () => { openSheet(`<h2 id="sheetT">Support chat</h2><div class="chat" aria-live="polite">${msgs.map(([w, t]) => `<p class="${w === 'me' ? 'me' : ''}"><small>${w === 'me' ? 'You' : 'Support'}</small>${esc(t)}</p>`).join('')}</div><div style="display:flex;gap:8px"><input id="cMsg" class="inp" aria-label="Message" autocomplete="off"><button type="button" class="btn primary" id="cSend">Send</button></div>`);
     $('cSend').onclick = () => { const v = $('cMsg').value.trim(); if (!v) return; msgs.push(['me', v], ['them', 'Thanks. I am checking this with the store now and will update you here.']); paint(); $('cMsg').focus(); }; };

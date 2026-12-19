@@ -24,7 +24,7 @@ public class TokenService {
     this.ttl = ttl;
   }
 
-  public String issue(UUID userId, boolean guest) {
+  public String issue(UUID userId, boolean guest, int tokenVersion) {
     Instant now = Instant.now();
     JwtClaimsSet claims = JwtClaimsSet.builder()
         .issuer("swipe")
@@ -32,6 +32,7 @@ public class TokenService {
         .issuedAt(now)
         .expiresAt(now.plus(ttl))
         .claim("guest", guest)
+        .claim("tv", tokenVersion)
         .build();
     return encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
   }

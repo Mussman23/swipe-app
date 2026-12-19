@@ -324,3 +324,18 @@ test("INV22 receive warns about the network and shows the address", async ({ pag
   await page.locator('[data-rnet="1"]').click();
   await expect(page.getByText(/on the Ethereum \(ERC-20\) network/)).toBeVisible();
 });
+
+test("INV23 an options order fills at the server's price, and the cash comes from the server", async ({ page }) => {
+  await setState(page, PRO);
+  await go(page, "contract/NVDA/1/lc/150");
+  const lim = parseFloat(await page.locator("#cLim").inputValue());
+  await page.locator("#optReview").click();
+  await page.locator("#place").click();
+  await expect(page.getByText("Options order filled")).toBeVisible();
+  const st = await page.evaluate(() => JSON.parse(localStorage.getItem("swipe.inv") || "{}"));
+  const pos = st.opts.find((o: { k: string }) => o.k === "NVDA|1|lc|150");
+  expect(pos).toBeTruthy();
+  // the quote on the page and the server's fill come from the same formula
+  expect(Math.abs(pos.c - lim)).toBeLessThan(lim * 0.25 + 0.1);
+  expect(st.cashUSD).toBeLessThan(1248.3 - 100 * Math.min(pos.c, lim) + 1);
+});

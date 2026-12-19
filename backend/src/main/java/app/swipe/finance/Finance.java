@@ -26,10 +26,20 @@ public class Finance {
 
   private final Ledger ledger;
   private final JdbcClient db;
+  private final boolean requireVerified;
 
-  public Finance(Ledger ledger, JdbcClient db) {
+  public Finance(Ledger ledger, JdbcClient db,
+                 @org.springframework.beans.factory.annotation.Value("${swipe.rules.require-verified-identity:true}") boolean requireVerified) {
     this.ledger = ledger;
     this.db = db;
+    this.requireVerified = requireVerified;
+  }
+
+  /** Money can only leave the account (transfers, QR, top-ups) after the identity check. */
+  private void mustBeVerified(UUID user, String field) {
+    if (!requireVerified) return;
+    boolean ok = db.sql("select national_id_verified from users where id = ?").param(user).query(Boolean.class).single();
+    if (!ok) throw new ApiException(org.springframework.http.HttpStatus.FORBIDDEN, "verify_first", field, "Confirm your identity first to send money.");
   }
 
   @Transactional
@@ -44,6 +54,7 @@ public class Finance {
   @Transactional
   public Map<String, Object> transfer(UUID user, String toName, String iban, BigDecimal amount, String note) {
     if (!Money.positive(amount)) throw ApiException.invalid("tAmt", "Enter an amount.");
+    mustBeVerified(user, "tAmt");
     if (toName == null || toName.isBlank()) throw ApiException.invalid("nName", "Enter the full name on the account.");
     if (iban != null && !iban.isBlank() && !Checks.iban(iban)) throw ApiException.invalid("nIban", "This IBAN is not valid. Check the 26 characters.");
     if (amount.compareTo(FAST_LIMIT) > 0) throw ApiException.invalid("tAmt", "FAST transfers are limited to ₺100,000. Split it or use EFT.");
@@ -72,6 +83,7 @@ public class Finance {
     String n = number == null ? "" : number.replaceAll("\\s", "");
     if (!n.matches("05\\d{9}")) throw ApiException.invalid("tuNo", "Enter a mobile number like 0532 123 45 67.");
     if (!MOBILE_TOPUPS.contains(amount)) throw ApiException.invalid("tuNo", "Choose ₺100, ₺250 or ₺500.");
+    mustBeVerified(user, "tuNo");
     ledger.post(user, Posting.main("TRY"), BigDecimal.valueOf(-amount), "Bills", "Mobile top-up", "topup", n, "tuNo", "Not enough balance");
     return Map.of("balances", ledger.balances(user));
   }
@@ -79,6 +91,7 @@ public class Finance {
   @Transactional
   public Map<String, Object> qr(UUID user, String merchant, BigDecimal amount) {
     if (!Money.positive(amount) || amount.compareTo(QR_LIMIT) > 0) throw ApiException.invalid("qr", "QR payments are up to ₺5,000.");
+    mustBeVerified(user, "qr");
     ledger.post(user, Posting.main("TRY"), amount.negate(), "Eating out", merchant == null ? "QR payment" : merchant, "qr", null, "qr", "Not enough balance");
     return Map.of("balances", ledger.balances(user));
   }

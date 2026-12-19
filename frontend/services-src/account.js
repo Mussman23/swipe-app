@@ -37,7 +37,7 @@ R.account = () => top('Account') + `<div class="pad"><div class="card" style="ma
   <div class="sh"><h2>Notifications</h2></div>${sw('notif.orders', 'Order and delivery updates', 'Needed to know when your courier arrives', S.notif.orders)}${sw('notif.rides', 'Ride updates', 'Driver arriving, trip shared', S.notif.rides)}${sw('notif.offers', 'Offers', 'At most one a day', S.notif.offers)}
   <div class="sh"><h2>Appearance</h2></div><div class="seg" role="group" aria-label="Appearance">${[['light', 'Light'], ['dark', 'Dark'], ['device', 'Match device']].map(([k, l]) => `<button type="button" data-theme-set="${k}" aria-pressed="${S.theme === k}">${l}</button>`).join('')}</div>
   <div class="sh"><h2>Help</h2></div><div class="list"><button type="button" class="row" data-sheet="chat" aria-haspopup="dialog"><span class="tk" aria-hidden="true">${ico(I.chat)}</span><span class="main"><b>Chat with support</b><small>24/7, in Turkish and English</small></span></button></div>
-  <div class="sh"><h2>Demo states</h2></div>${sw('sim.noCouriers', 'No couriers nearby', 'Delivery orders for now are refused', S.sim.noCouriers)}${sw('sim.surge', 'Busy ride prices', 'Rides cost more while demand is high', S.sim.surge)}
+  <div class="sh"><h2>Demo states</h2></div>${sw('sim.noCouriers', 'No couriers nearby', 'Delivery orders for now are refused', S.sim.noCouriers)}
   <button type="button" class="btn secondary full" data-reset style="margin-top:16px">Reset demo</button></div>${note()}`;
 on('themeSet', v => { S.theme = v; save(); applyTheme(); rerender(); });
 on('reset', () => { S = structuredClone(DEF); save(); applyTheme(); say('Demo reset'); go('home'); });
@@ -58,9 +58,9 @@ R.plus = () => bar('swipe+') + `<div class="pad"><h2 class="h">${S.plus ? 'You a
   ${kvl([['Food', 'Free delivery over ₺300'], ['Express', 'Free delivery over ₺250'], ['Market', 'Free shipping on every order'], ['Water and flowers', 'Free delivery'], ['Ride', '5% back in points'], ['Points', '5% back instead of 2% when you pay with SwipeFinance']])}
   <p class="body" style="margin-top:12px">Saved so far: ${tl(S.orders.reduce((a, o) => a + (S.plus && o.del === 0 && STORES[o.store]?.fee ? STORES[o.store].fee : 0), 0))}.</p></div>${note()}
   <div class="dock">${S.plus ? '<button type="button" class="btn secondary" data-plus="0">Cancel membership</button>' : '<button type="button" class="btn primary" data-plus="1">Start free trial</button>'}</div>`;
-on('plus', v => { if (v === '1') { S.plus = true; save(); say('Welcome to swipe+. Free until 18 January'); return rerender(); }
+on('plus', async v => { if (v === '1') { if (!(await API.cmd('/api/services/plus', {on:true}, (f, m) => say(m)))) return; S.plus = true; save(); say('Welcome to swipe+. Free until 18 January'); return rerender(); }
   openSheet(`<h2 id="sheetT">Cancel swipe+?</h2><p class="body">You keep the benefits until 18 January. After that delivery fees apply again.</p><div style="display:grid;gap:8px;margin-top:12px"><button type="button" class="btn primary" data-pluscancel>Cancel membership</button><button type="button" class="btn secondary" data-close>Keep swipe+</button></div>`); });
-on('pluscancel', () => { S.plus = false; save(); closeSheet(); say('Membership cancelled'); rerender(); });
+on('pluscancel', async () => { if (!(await API.cmd('/api/services/plus', {on:false}, (f, m) => { closeSheet(); say(m); }))) return; S.plus = false; save(); closeSheet(); say('Membership cancelled'); rerender(); });
 
 R.inbox = () => bar('Notifications', unread() ? `<button class="btn quiet" type="button" data-readall style="min-height:44px;padding:0 12px;font-size:14px">Mark all read</button>` : '') + `<div class="pad"><div class="list" style="margin-top:12px">${S.inbox.map(n => `<button type="button" class="row" data-note="${n.id}"><span class="main"><b>${n.read ? '' : '<i class="udot" aria-hidden="true"></i>'}${esc(n.t)}${n.read ? '' : '<span class="vh">, unread</span>'}</b><small>${esc(n.d)}</small></span></button>`).join('') || '<p class="empty">No notifications.</p>'}</div></div>${note()}`;
 on('readall', () => { S.inbox.forEach(n => n.read = true); save(); rerender(); });

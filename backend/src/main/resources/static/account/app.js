@@ -14,7 +14,7 @@ const render = () => { const me = API.me();
   if (me && !me.guest) { $('view').innerHTML = bar('Your account') + `<div class="pad"><h2 class="h">Signed in</h2><p class="body">${esc(me.name)} · ${esc(me.email)}</p>
     <p class="body">Your orders, SwipeFinance balance and investments are saved to this account and follow you to any device.</p>
     <div style="display:grid;gap:8px;margin-top:16px"><a class="btn primary" href="${esc(next())}">Continue</a><button type="button" class="btn secondary" id="out">Sign out</button></div></div>`;
-    $('out').addEventListener('click', () => { API.signOut(); API.toast('Signed out'); render(); }); return; }
+    $('out').addEventListener('click', async () => { await API.signOut(); API.toast('Signed out'); render(); }); return; }
   const reg = MODE === 'register';
   $('view').innerHTML = bar(reg ? 'Create your account' : 'Sign in') + `<div class="pad">
     <div class="seg" role="group" aria-label="Account" style="margin-top:16px"><button type="button" data-mode="register" aria-pressed="${reg}">Create account</button><button type="button" data-mode="signin" aria-pressed="${!reg}">Sign in</button></div>

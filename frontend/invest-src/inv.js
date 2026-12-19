@@ -829,10 +829,11 @@ after.order = () => { paintEst();
 after.review = () => $('place').addEventListener('click', placeOrder);
 const placeOrder = async () => { const when = 'Just now';
   if (!LIVE()) { say('Trading is paused while prices are not live. Nothing was sent.'); return; }
-  if (O.kind === 'option') { const c = optFromKey(O.k); const credit = ['cc', 'csp', 'pcs'].includes(c.st); const fees = FEE * c.legs.length * O.q; const cash = O.lim * 100 * O.q;
+  if (O.kind === 'option') { const c = optFromKey(O.k); const credit = ['cc', 'csp', 'pcs'].includes(c.st); const fees = FEE * c.legs.length * O.q;
     const ex = S.opts.find(o => o.k === O.k);
-    const delta = O.close ? (credit ? -cash - fees : cash - fees) : (credit ? cash - fees : -cash - fees);
-    if (!(await API.cmd('/api/invest/cash', {kind:'option', currency:'USD', amount:Math.round(delta * 100) / 100, ref:O.k}, (f, m) => say(m)))) return;
+    /* the server fills at its own price (the limit only guards against a worse one) */
+    const srv = await API.cmd('/api/invest/options', {key:O.k, qty:O.q, price:O.lim, close:!!O.close}, (f, m) => say(m)); if (!srv) return;
+    if (srv.price != null) O.lim = +srv.price; const cash = O.lim * 100 * O.q;
     if (O.close) { if (ex) { ex.q -= O.q; if (ex.q <= 0) S.opts = S.opts.filter(o => o !== ex); } S.cashUSD += credit ? -cash - fees : cash - fees; }
     else { if (ex) { ex.c = (ex.c * ex.q + O.lim * O.q) / (ex.q + O.q); ex.q += O.q; } else S.opts.push({k:O.k, q:O.q, c:O.lim}); S.cashUSD += credit ? cash - fees : -cash - fees; }
     const desc = `${O.close ? 'Close' : STRATS[c.st].n.replace(/s$/, '')} $${c.K} ${c.call ? 'call' : 'put'}, ${EXP[c.e][0]}`;
@@ -1060,7 +1061,7 @@ after.send = s => { const a = A[s] || A.BTC; $('sdTo').addEventListener('input',
       ${fresh ? '<label class="check" style="padding-top:0"><input type="checkbox" id="sdSave"><span>Save this address to my address book</span></label>' : ''}
       <div style="display:grid;gap:8px"><button type="button" class="btn primary" id="sdYes">Send</button><button type="button" class="btn secondary" id="sdNo">Cancel</button></div>`);
     $('sdNo').onclick = closeSheet;
-    $('sdYes').onclick = async () => { if (!$('sdAck').checked) return showErr('sdAck', 'Tick to confirm.'); if (!(await API.cmd('/api/invest/crypto/send', {symbol:a.s, qty:v, fee:n[1], address:to}, (fl, m) => { closeSheet(); say(m); }))) return; if ($('sdSave')?.checked) S.book.push({n:SD.who === 'self' ? 'My wallet' : SD.name, s:a.s, net:n[0], a:to, own:SD.who === 'self', added:NOW0()});
+    $('sdYes').onclick = async () => { if (!$('sdAck').checked) return showErr('sdAck', 'Tick to confirm.'); if (!(await API.cmd('/api/invest/crypto/send', {symbol:a.s, qty:v, network:n[0], address:to}, (fl, m) => { closeSheet(); say(m); }))) return; if ($('sdSave')?.checked) S.book.push({n:SD.who === 'self' ? 'My wallet' : SD.name, s:a.s, net:n[0], a:to, own:SD.who === 'self', added:NOW0()});
       const p = S.pos[a.s]; p.q -= v + n[1]; if (p.q < 1e-9) delete S.pos[a.s];
       S.orders.unshift({id:'O-' + (30419 + S.orders.length), s:a.s, side:'sell', type:'transfer', q:v, px:a.p, st:fresh ? 'queued' : 'filled', when:'Just now', desc:`Sent ${qfmt(v)} ${a.s}`});
       S.inbox.unshift({id:'n' + NOW0(), t:`${a.s} transfer ${fresh ? 'waiting 24 hours' : 'sent'}`, d:`${qfmt(v)} ${a.s} to ${to.slice(0, 8)}…`, read:false, go:'activity'}); save(); closeSheet(); SD = {};

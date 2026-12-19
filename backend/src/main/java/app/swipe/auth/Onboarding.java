@@ -44,6 +44,7 @@ public class Onboarding {
       db.sql("insert into positions (user_id, symbol, qty, avg_cost) values (?, ?, ?, ?)")
           .params(user, p[0], new BigDecimal(p[1].toString()), new BigDecimal(p[2].toString())).update();
     }
+    db.sql("insert into option_positions (user_id, key, qty, avg_cost) values (?, 'NVDA|1|lc|150', 1, 3.20)").param(user).update();
     // The sample order history the invest app starts with; O-30418 is still open so it can be cancelled.
     Object[][] orders = {{"O-30418", "AAPL", "buy", "limit", "2", "235.00", null, "open"},
         {"O-30392", "THYAO", "buy", "market", "50", null, "291.40", "filled"},

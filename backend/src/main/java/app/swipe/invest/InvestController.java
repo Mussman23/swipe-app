@@ -33,7 +33,8 @@ public class InvestController {
   }
 
   public record CryptoConvert(String from, String to, BigDecimal qty) {}
-  public record CryptoSend(String symbol, BigDecimal qty, BigDecimal fee, String address) {}
+  public record CryptoSend(String symbol, BigDecimal qty, String network, String address) {}
+  public record Option(String key, int qty, BigDecimal price, boolean close) {}
   public record CashConvert(String dir, BigDecimal amount) {}
   public record Cash(String kind, String currency, BigDecimal amount, String ref) {}
 
@@ -66,7 +67,10 @@ public class InvestController {
   public Map<String, Object> convert(@RequestBody CryptoConvert c) { return withPositions(invest.convertCrypto(Me.id(), c.from(), c.to(), c.qty())); }
 
   @PostMapping("/crypto/send")
-  public Map<String, Object> send(@RequestBody CryptoSend s) { return withPositions(invest.sendCrypto(Me.id(), s.symbol(), s.qty(), s.fee(), s.address())); }
+  public Map<String, Object> send(@RequestBody CryptoSend s) { return withPositions(invest.sendCrypto(Me.id(), s.symbol(), s.qty(), s.network(), s.address())); }
+
+  @PostMapping("/options")
+  public Map<String, Object> option(@RequestBody Option o) { return withPositions(invest.option(Me.id(), o.key(), o.qty(), o.price(), o.close())); }
 
   @PostMapping("/cash/convert")
   public Map<String, Object> convertCash(@RequestBody CashConvert c) { return withPositions(invest.convertCash(Me.id(), c.dir(), c.amount())); }

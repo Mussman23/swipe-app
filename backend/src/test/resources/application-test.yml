@@ -8,3 +8,6 @@ spring:
 swipe:
   dev:
     client-money-writes: false
+  limits:
+    guests-per-hour: 100000
+    failed-logins-per-15min: 3

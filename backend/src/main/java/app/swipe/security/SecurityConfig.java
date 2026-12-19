@@ -41,8 +41,11 @@ public class SecurityConfig {
   }
 
   @Bean
-  JwtDecoder jwtDecoder() {
-    return NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
+  JwtDecoder jwtDecoder(org.springframework.jdbc.core.simple.JdbcClient db) {
+    NimbusJwtDecoder d = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
+    d.setJwtValidator(new org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator<>(
+        org.springframework.security.oauth2.jwt.JwtValidators.createDefault(), new TokenVersionValidator(db)));
+    return d;
   }
 
   @Bean

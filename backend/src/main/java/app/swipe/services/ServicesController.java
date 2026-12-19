@@ -14,18 +14,29 @@ import org.springframework.web.bind.annotation.RestController;
 public class ServicesController {
   private final ServiceOrders orders;
   private final Catalog catalog;
+  private final org.springframework.jdbc.core.simple.JdbcClient db;
 
-  public ServicesController(ServiceOrders orders, Catalog catalog) {
+  public ServicesController(ServiceOrders orders, Catalog catalog, org.springframework.jdbc.core.simple.JdbcClient db) {
     this.orders = orders;
     this.catalog = catalog;
+    this.db = db;
   }
 
   public record Refund(String kind, List<String> lines) {}
 
-  public record RideChange(BigDecimal fare, BigDecimal tip) {}
+  public record RideChange(String to, BigDecimal tip) {}
+
+  public record Plus(boolean on) {}
 
   @GetMapping("/api/catalog/services")
   public Map<String, Object> catalog() { return catalog.all(); }
+
+  /** swipe+ membership: the first month is a free trial, so nothing is charged yet. */
+  @PostMapping("/api/services/plus")
+  public Map<String, Object> plus(@RequestBody Plus p) {
+    db.sql("update users set plus = ? where id = ?").params(p.on(), Me.id()).update();
+    return Map.of("plus", p.on());
+  }
 
   @GetMapping("/api/services/orders")
   public Object list() { return orders.list(Me.id()); }
@@ -43,5 +54,5 @@ public class ServicesController {
   public Map<String, Object> refund(@PathVariable String id, @RequestBody Refund r) { return orders.refund(Me.id(), id, r.kind(), r.lines()); }
 
   @PostMapping("/api/services/rides/{id}/change")
-  public Map<String, Object> rideChange(@PathVariable String id, @RequestBody RideChange c) { return orders.rideChange(Me.id(), id, c.fare(), c.tip()); }
+  public Map<String, Object> rideChange(@PathVariable String id, @RequestBody RideChange c) { return orders.rideChange(Me.id(), id, c.to(), c.tip()); }
 }

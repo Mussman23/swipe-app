@@ -14,14 +14,15 @@
   const put = (k, v) => rawSet.call(ls, k, typeof v === 'string' ? v : JSON.stringify(v));
 
   /* ── HTTP ── */
-  async function req(method, path, body, retry = true) {
+  async function req(method, path, body, retry = true, key = null) {
     const h = {'Accept': 'application/json'};
+    if (key) h['Idempotency-Key'] = key;
     if (body !== undefined) h['Content-Type'] = 'application/json';
     const t = tok(); if (t) h.Authorization = 'Bearer ' + t;
     let r;
     try { r = await fetch(path, {method, headers: h, body: body === undefined ? undefined : JSON.stringify(body)}); }
     catch (e) { throw {status: 0, message: 'No connection. Check your internet and try again.'}; }
-    if (r.status === 401 && retry && !path.startsWith('/api/auth/')) { API.token = null; ls.removeItem(TOKEN); await session(); return req(method, path, body, false); }
+    if (r.status === 401 && retry && !path.startsWith('/api/auth/')) { API.token = null; ls.removeItem(TOKEN); await session(); return req(method, path, body, false, key && key + '-r'); }
     const j = r.status === 204 ? {} : await r.json().catch(() => ({}));
     if (!r.ok) throw {status: r.status, code: j.code, field: j.field, message: j.detail || 'Something went wrong. Try again.'};
     return j;
@@ -37,7 +38,8 @@
   }
   API.signIn = async (email, password) => { const j = await req('POST', '/api/auth/login', {email, password}); signedIn(j); return j.user; };
   API.register = async (name, email, password) => { const j = await req('POST', '/api/auth/register', {name, email, password}); signedIn(j); return j.user; };
-  API.signOut = () => { API.token = null; [TOKEN, USER, ...Object.values(KEYS), ...Object.keys(KEYS).map(REV)].forEach(k => ls.removeItem(k)); };
+  /** Ends the session on the server too (every token of this account stops working), then forgets it here. */
+  API.signOut = async () => { if (API.token || ls.getItem(TOKEN)) { try { await req('POST', '/api/auth/logout', undefined, false); } catch (e) {} } API.token = null; [TOKEN, USER, ...Object.values(KEYS), ...Object.keys(KEYS).map(REV)].forEach(k => ls.removeItem(k)); };
   API.me = () => get(USER);
   function signedIn(j) {
     // A different account: drop the previous account's cached state so nothing leaks between accounts.
@@ -50,7 +52,7 @@
   function overlay(app, S, o) {
     if (!o || !S) return S;
     const m = o.balances.main || {}, iv = o.balances.invest || {}, vl = o.balances.vaults || {};
-    if (app === 'svc') S.balance = m.TRY;
+    if (app === 'svc') { S.balance = m.TRY; if (typeof o.plus === 'boolean') S.plus = o.plus; }
     if (app === 'fin') { S.bal = {TRY: m.TRY, USD: m.USD, EUR: m.EUR, XAU: m.XAU}; (S.vaults || []).forEach(v => { if (v.id in vl) v.have = vl[v.id]; }); }
     if (app === 'inv') { S.cashTRY = iv.TRY; S.cashUSD = iv.USD; S.cashEUR = iv.EUR; if (o.positions) { const keep = S.pos || {}; S.pos = {}; for (const [k, p] of Object.entries(o.positions)) S.pos[k] = {...(keep[k] || {}), q: p.q, c: p.c}; } }
     return S;
@@ -85,7 +87,7 @@
     if (inflight) { await inflight.catch(() => {}); }
     const app = API.app, doc = get(KEYS[app]), rev = +ls.getItem(REV(app)) || 0;
     if (!doc) return;
-    inflight = req('PUT', '/api/state/' + app, {doc, rev}).then(r => { API.overlay = {balances: r.balances, positions: r.positions}; }).catch(e => console.warn('swipe sync', e));
+    inflight = req('PUT', '/api/state/' + app, {doc, rev}).then(r => { API.overlay = {balances: r.balances, positions: r.positions, plus: r.plus}; }).catch(e => console.warn('swipe sync', e));
     return inflight;
   }
   addEventListener('pagehide', () => {
@@ -102,12 +104,24 @@
    * (showErr(field, message)) or as a toast. Offline (file://) it resolves {offline:true} so the prototype logic runs.
    * opts.soft: never blocks the action. opts.softMissing: a 404 does not block (sample orders that exist only in the browser, ?demo=full).
    */
+  const pending = new Map();
   API.cmd = async (path, body, showErr, opts = {}) => {
     if (API.online && !API.ready) await readyP;
     if (!API.online || !API.ready) return {offline: true};
+    // A double tap sends the same action once; each action carries a key, so a retry after a lost answer is not charged twice.
+    const sig = path + ' ' + JSON.stringify(body || {});
+    if (pending.has(sig)) return pending.get(sig);
+    const p = run(path, body, showErr, opts); pending.set(sig, p);
+    try { return await p; } finally { pending.delete(sig); }
+  };
+  const newKey = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+  async function run(path, body, showErr, opts) {
+    const key = newKey();
     try {
-      const r = await req('POST', path, body);
-      if (r.balances) API.overlay = {balances: r.balances, positions: r.positions || API.overlay?.positions};
+      let r;
+      try { r = await req('POST', path, body, true, key); }
+      catch (e) { if (e.status !== 0) throw e; r = await req('POST', path, body, true, key); } // connection lost: same key, so the server answers once
+      if (r.balances) API.overlay = {...API.overlay, balances: r.balances, positions: r.positions || API.overlay?.positions};
       return r;
     } catch (e) {
       if (opts.soft || (opts.softMissing && e.status === 404)) { console.warn('swipe', path, e); return {soft: true}; }
@@ -115,7 +129,7 @@
       if (f && showErr) showErr(e.field, e.message); else API.toast(e.message);
       return null;
     }
-  };
+  }
 
   /* ── start: the app paints at once from this device's copy; the server's copy and balances follow ── */
   let readyResolve; const readyP = new Promise(r => { readyResolve = r; });
@@ -132,7 +146,7 @@
       await session(); API.user = get(USER);
       if (!KEYS[app]) return;
       const s = await req('GET', '/api/state/' + app);
-      API.overlay = {balances: s.balances, positions: s.positions};
+      API.overlay = {balances: s.balances, positions: s.positions, plus: s.plus};
       const lrev = +ls.getItem(REV(app)) || 0, S = API._getS(), before = JSON.stringify(S);
       if (s.doc && s.rev > lrev) { Object.assign(S, s.doc); put(REV(app), String(s.rev)); }
       overlay(app, S, API.overlay);

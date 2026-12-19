@@ -33,8 +33,11 @@ public class AuthController {
   private final PasswordEncoder passwords;
   private final TokenService tokens;
   private final Onboarding onboarding;
+  private final app.swipe.security.RateLimiter limits;
 
-  public AuthController(JdbcClient db, PasswordEncoder passwords, TokenService tokens, Onboarding onboarding) {
+  public AuthController(JdbcClient db, PasswordEncoder passwords, TokenService tokens, Onboarding onboarding,
+                        app.swipe.security.RateLimiter limits) {
+    this.limits = limits;
     this.db = db;
     this.passwords = passwords;
     this.tokens = tokens;
@@ -49,23 +52,26 @@ public class AuthController {
 
   @PostMapping("/guest")
   @Transactional
-  public Map<String, Object> guest() {
+  public Map<String, Object> guest(jakarta.servlet.http.HttpServletRequest req) {
+    limits.newAccount(req.getRemoteAddr());
     UUID id = UUID.randomUUID();
     db.sql("insert into users (id) values (?)").param(id).update();
     onboarding.open(id);
-    return Map.of("token", tokens.issue(id, true), "user", me(id));
+    return Map.of("token", tokens.issue(id, true, 0), "user", me(id));
   }
 
   /** Called with the guest's token: names the account and sets a password. Without a token, creates a new one. */
   @PostMapping("/register")
   @Transactional
-  public Map<String, Object> register(@Valid @RequestBody Register r, @org.springframework.web.bind.annotation.RequestHeader(value = "Authorization", required = false) String auth) {
+  public Map<String, Object> register(@Valid @RequestBody Register r, @org.springframework.web.bind.annotation.RequestHeader(value = "Authorization", required = false) String auth,
+                                      jakarta.servlet.http.HttpServletRequest req) {
     String email = normal(r.email());
     if (db.sql("select count(*) from users where email = ?").param(email).query(Long.class).single() > 0) {
       throw taken();
     }
     UUID id = auth != null && auth.startsWith("Bearer ") ? currentGuestOrNull() : null;
     if (id == null) {
+      limits.newAccount(req.getRemoteAddr());
       id = UUID.randomUUID();
       db.sql("insert into users (id) values (?)").param(id).update();
       onboarding.open(id);
@@ -76,18 +82,33 @@ public class AuthController {
     } catch (DuplicateKeyException e) { // someone took the email between the check and the save
       throw taken();
     }
-    return Map.of("token", tokens.issue(id, false), "user", me(id));
+    return Map.of("token", tokens.issue(id, false, version(id)), "user", me(id));
   }
 
   @PostMapping("/login")
   public Map<String, Object> login(@Valid @RequestBody Login l) {
-    var row = db.sql("select id, password_hash from users where email = ?").param(normal(l.email()))
+    String email = normal(l.email());
+    limits.checkLogin(email);
+    var row = db.sql("select id, password_hash from users where email = ?").param(email)
         .query((rs, i) -> new String[] {rs.getString(1), rs.getString(2)}).optional();
     if (row.isEmpty() || row.get()[1] == null || !passwords.matches(l.password(), row.get()[1])) {
+      limits.failedLogin(email);
       throw new ApiException(HttpStatus.UNAUTHORIZED, "bad_credentials", "password", "Email or password is wrong.");
     }
+    limits.clearLogin(email);
     UUID id = UUID.fromString(row.get()[0]);
-    return Map.of("token", tokens.issue(id, false), "user", me(id));
+    return Map.of("token", tokens.issue(id, false, version(id)), "user", me(id));
+  }
+
+  /** Signs out everywhere: every token issued so far for this account stops working. */
+  @PostMapping("/logout")
+  public Map<String, Object> logout() {
+    db.sql("update users set token_version = token_version + 1 where id = ?").param(Me.id()).update();
+    return Map.of("ok", true);
+  }
+
+  private int version(UUID id) {
+    return db.sql("select token_version from users where id = ?").param(id).query(Integer.class).single();
   }
 
   @GetMapping("/me")

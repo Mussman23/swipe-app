@@ -1,3 +1,7 @@
 swipe:
   dev:
     client-money-writes: true
+  rules:
+    require-verified-identity: false
+  limits:
+    guests-per-hour: 100000

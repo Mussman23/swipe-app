@@ -41,9 +41,9 @@ public class ServiceOrders {
   }
 
   public record Place(String id, String store, List<Pricing.Line> lines, String mode, BigDecimal tip, String promoCode,
-                      String pay, String sched, boolean plus, BigDecimal total, Map<String, Object> extra) {}
+                      String pay, String sched, BigDecimal total, Map<String, Object> extra) {}
 
-  public record Ride(String id, String type, double km, int stops, boolean surge, String pay, String sched, String title,
+  public record Ride(String id, String type, String from, String to, List<String> stops, String pay, String sched,
                      BigDecimal fare, Map<String, Object> extra) {}
 
   @Transactional
@@ -60,7 +60,8 @@ public class ServiceOrders {
       if (used > 0) throw ApiException.invalid("promo", "This code is for your first order in this service.");
       promo = new BigDecimal("50");
     }
-    Pricing.Quote q = pricing.quote(cfg, st, p.lines(), mode, p.tip(), promo, p.plus());
+    boolean plus = db.sql("select plus from users where id = ?").param(user).query(Boolean.class).single();
+    Pricing.Quote q = pricing.quote(cfg, st, p.lines(), mode, p.tip(), promo, plus);
     if (p.total() != null && q.total().subtract(p.total()).abs().compareTo(new BigDecimal("0.01")) > 0) {
       throw new ApiException(HttpStatus.CONFLICT, "price_changed", "pay",
           "Prices changed. The total is now " + Money.tl(q.total()) + ". Check your basket and try again.");
@@ -90,9 +91,13 @@ public class ServiceOrders {
     checkId(user, r.id(), "R");
     Double mult = RIDE_MULT.get(r.type());
     if (mult == null) throw ApiException.invalid("ride", "Choose a ride type.");
-    if (r.km() <= 0 || r.km() > 250) throw ApiException.invalid("ride", "Pick-up and drop-off are the same place.");
+    if (r.from() == null || r.to() == null || r.to().isBlank()) throw ApiException.invalid("ride", "Choose where to go.");
+    if (r.from().equals(r.to())) throw ApiException.invalid("ride", "Pick-up and drop-off are the same place.");
+    List<String> stops = r.stops() == null ? List.of() : r.stops();
+    if (stops.size() > 3) throw ApiException.invalid("ride", "Up to 3 stops.");
     if ("cash".equals(r.pay()) && !"taxi".equals(r.type())) throw ApiException.invalid("ride", "Cash is for taxis only. Choose another way to pay.");
-    BigDecimal fare = rideFare(r.km(), r.stops(), mult, r.surge());
+    BigDecimal fare = rideFare(Places.route(r.from(), stops, r.to()), stops.size(), mult, false);
+    String title = rideName(r.type()) + " to " + r.to();
     if (r.fare() != null && fare.compareTo(r.fare()) != 0) {
       throw new ApiException(HttpStatus.CONFLICT, "price_changed", "ride", "The price changed to " + Money.tl(fare) + ". Check it and request again.");
     }
@@ -100,8 +105,9 @@ public class ServiceOrders {
     db.sql("""
         insert into service_orders (user_id, id, svc, title, mode, pay, subtotal, total, scheduled, stage_ms, extra, placed_at)
         values (?, ?, 'ride', ?, 'ride', ?, ?, ?, ?, 15000, ?::jsonb, ?)""")
-        .params(user, r.id(), r.title() == null ? "Ride" : r.title(), pay, fare, fare, r.sched(),
-            json.writeValueAsString(r.extra() == null ? Map.of() : r.extra()), Timestamp.from(Instant.now().plusMillis(RIDE_SEARCH_MS))).update();
+        .params(user, r.id(), title, pay, fare, fare, r.sched(),
+            json.writeValueAsString(Map.of("type", r.type(), "from", r.from(), "to", r.to(), "stops", stops)),
+            Timestamp.from(Instant.now().plusMillis(RIDE_SEARCH_MS))).update();
     if ("balance".equals(pay)) {
       ledger.post(user, Posting.main("TRY"), fare.negate(), "Transport", "swipe ride", "service_order", r.id(), "ride", "Not enough balance. Choose the card.");
     }
@@ -141,7 +147,9 @@ public class ServiceOrders {
     if ("cancelled".equals(o.status)) throw ApiException.conflict("cancelled", "This order was cancelled and refunded.");
     BigDecimal amt;
     if ("late".equals(kind)) {
-      amt = o.delivery.min(o.total);
+      // once per order: the flag flips in the same statement that checks it
+      int first = db.sql("update service_orders set late_refunded = true where user_id = ? and id = ? and not late_refunded").params(user, id).update();
+      amt = first == 1 ? o.delivery.min(o.total) : BigDecimal.ZERO;
     } else if (Set.of("missing", "wrong", "quality", "damaged").contains(kind)) {
       if (lineKeys == null || lineKeys.isEmpty()) throw ApiException.invalid("help", "Choose at least one item.");
       amt = BigDecimal.ZERO;
@@ -157,24 +165,36 @@ public class ServiceOrders {
       amt = BigDecimal.ZERO;
     }
     amt = amt.min(o.total.subtract(o.refunded)).max(BigDecimal.ZERO);
+    // Money goes back where it came from: the balance, or the card. Cash at the door is refunded by support.
+    String to = "balance".equals(o.pay) ? "balance" : "card".equals(o.pay) ? "card" : "support";
     if (amt.signum() > 0) {
       db.sql("update service_orders set refunded = refunded + ? where user_id = ? and id = ?").params(amt, user, id).update();
-      ledger.post(user, Posting.main("TRY"), amt, "Refunds", o.title + " refund", "service_order", id, null, null);
+      if ("balance".equals(to)) ledger.post(user, Posting.main("TRY"), amt, "Refunds", o.title + " refund", "service_order", id, null, null);
     }
-    return Map.of("refunded", amt, "balances", ledger.balances(user));
+    return Map.of("refunded", amt, "to", to, "balances", ledger.balances(user));
   }
 
-  /** Ride after it started: change destination (pay the difference) or add a tip once. */
+  /** Ride after it started: change destination (the server prices the new route) or add a tip once. */
   @Transactional
-  public Map<String, Object> rideChange(UUID user, String id, BigDecimal newFare, BigDecimal tip) {
+  public Map<String, Object> rideChange(UUID user, String id, String newTo, BigDecimal tip) {
     var o = order(user, id);
     if (!"ride".equals(o.svc) || !"placed".equals(o.status)) throw ApiException.conflict("not_ride", "This ride can not be changed.");
-    BigDecimal extra = BigDecimal.ZERO;
-    if (newFare != null) {
-      BigDecimal diff = newFare.subtract(o.total);
-      if (diff.signum() < 0 || diff.compareTo(new BigDecimal("5000")) > 0) throw ApiException.invalid("ride", "The new price is not valid.");
-      db.sql("update service_orders set total = ? where user_id = ? and id = ?").params(newFare, user, id).update();
-      extra = diff;
+    BigDecimal extra = BigDecimal.ZERO, fare = o.total;
+    if (newTo != null && !newTo.isBlank()) {
+      var x = db.sql("select extra::text from service_orders where user_id = ? and id = ?").params(user, id).query(String.class).single();
+      var e = json.readTree(x);
+      List<String> stops = new java.util.ArrayList<>();
+      e.path("stops").forEach(s -> stops.add(s.asString()));
+      Double mult = RIDE_MULT.get(e.path("type").asString());
+      if (mult == null) throw ApiException.conflict("not_ride", "This ride can not be changed.");
+      fare = rideFare(Places.route(e.path("from").asString(), stops, newTo), stops.size(), mult, false);
+      BigDecimal diff = fare.subtract(o.total);
+      db.sql("update service_orders set total = ?, title = ?, extra = jsonb_set(extra, '{to}', to_jsonb(?::text)) where user_id = ? and id = ?")
+          .params(fare, rideName(e.path("type").asString()) + " to " + newTo, newTo, user, id).update();
+      extra = diff.max(BigDecimal.ZERO);
+      if (diff.signum() < 0 && "balance".equals(o.pay)) {
+        ledger.post(user, Posting.main("TRY"), diff.negate(), "Transport", "swipe ride", "service_order", id, null, null);
+      }
     }
     if (tip != null && tip.signum() > 0) {
       if (!RIDE_TIPS.contains(tip.intValue()) || o.tip.signum() > 0) throw ApiException.invalid("tip", "Choose one of the tip amounts.");
@@ -184,7 +204,11 @@ public class ServiceOrders {
     if ("balance".equals(o.pay) && extra.signum() > 0) {
       ledger.post(user, Posting.main("TRY"), extra.negate(), "Transport", "swipe ride", "service_order", id, "ride", NO_BALANCE);
     }
-    return Map.of("charged", extra, "balances", ledger.balances(user));
+    return Map.of("charged", extra, "fare", fare, "balances", ledger.balances(user));
+  }
+
+  static String rideName(String type) {
+    return switch (type) { case "comfort" -> "Comfort"; case "xl" -> "XL"; case "taxi" -> "Taxi"; case "wait" -> "Wait and save"; case "assist" -> "Assist"; default -> "Ride"; };
   }
 
   public List<Map<String, Object>> list(UUID user) {

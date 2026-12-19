@@ -95,6 +95,10 @@ class ApiFlowTest {
 
   @Test
   void transferRulesAreEnforced() throws Exception {
+    Res unverified = call("POST", "/api/finance/transfers", java.util.Map.of("toName", "Ayşe Demir", "iban", "TR330006100519786457841326", "amount", 5));
+    assertEquals(403, unverified.status());
+    assertEquals("verify_first", unverified.body().path("code").asString());
+    assertEquals(200, call("POST", "/api/finance/verify", java.util.Map.of("nationalId", "10000000146")).status());
     Res big = call("POST", "/api/finance/transfers", java.util.Map.of("toName", "Deniz Yılmaz", "amount", 150000));
     assertEquals(422, big.status());
     assertTrue(big.body().path("detail").asString().contains("limited to ₺100,000"));
@@ -157,5 +161,97 @@ class ApiFlowTest {
     Res login = call("POST", "/api/auth/login", java.util.Map.of("email", email.toUpperCase(java.util.Locale.ROOT), "password", "correct horse"));
     token = login.body().path("token").asString();
     assertEquals(12480.50 - 1240.75, call("GET", "/api/wallet", null).body().path("main").path("TRY").asDouble(), 0.001);
+  }
+
+  Res callWithKey(String path, Object body, String key) throws Exception {
+    var b = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).header("Content-Type", "application/json")
+        .header("Authorization", "Bearer " + token).header("Idempotency-Key", key)
+        .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)));
+    HttpResponse<String> r = http.send(b.build(), HttpResponse.BodyHandlers.ofString());
+    return new Res(r.statusCode(), json.readTree(r.body()));
+  }
+
+  @Test
+  void sameRequestKeyMovesMoneyOnce() throws Exception {
+    call("POST", "/api/finance/verify", java.util.Map.of("nationalId", "10000000146"));
+    var t = java.util.Map.of("toName", "Ayşe Demir", "iban", "TR330006100519786457841326", "amount", 100);
+    Res first = callWithKey("/api/finance/transfers", t, "k-1");
+    Res again = callWithKey("/api/finance/transfers", t, "k-1");
+    assertEquals(200, again.status());
+    assertEquals(mainTry(first), mainTry(again), 0.001);
+    assertEquals(12480.50 - 100, call("GET", "/api/wallet", null).body().path("main").path("TRY").asDouble(), 0.001);
+    assertEquals(422, callWithKey("/api/finance/bills/elec/pay", java.util.Map.of(), "k-1").status());
+  }
+
+  @Test
+  void investCashCanOnlyGoDown() throws Exception {
+    Res free = call("POST", "/api/invest/cash", java.util.Map.of("kind", "option", "currency", "USD", "amount", 5000000));
+    assertTrue(free.status() >= 400, free.body().toString());
+    Res up = call("POST", "/api/invest/cash", java.util.Map.of("kind", "future", "currency", "TRY", "amount", 1000));
+    assertTrue(up.status() >= 400, up.body().toString());
+    assertEquals(1248.30, call("GET", "/api/wallet", null).body().path("invest").path("USD").asDouble(), 0.001);
+  }
+
+  @Test
+  void optionsArePricedWithinBounds() throws Exception {
+    Res crazy = call("POST", "/api/invest/options", java.util.Map.of("key", "NVDA|1|lp|150", "qty", 1, "price", -5000, "close", false));
+    assertTrue(crazy.status() >= 400, crazy.body().toString());
+    Res sellUnheld = call("POST", "/api/invest/options", java.util.Map.of("key", "AAPL|1|lc|190", "qty", 1, "price", 3, "close", true));
+    assertTrue(sellUnheld.status() >= 400, sellUnheld.body().toString());
+    Res cheap = call("POST", "/api/invest/options", java.util.Map.of("key", "NVDA|1|lc|150", "qty", 1, "price", 0.5, "close", false));
+    assertEquals(409, cheap.status(), cheap.body().toString());
+    double px = Double.parseDouble(cheap.body().path("detail").asString().replaceAll(".*\\$([0-9.,]+)\\..*", "$1").replace(",", ""));
+    Res buy = call("POST", "/api/invest/options", java.util.Map.of("key", "NVDA|1|lc|150", "qty", 1, "price", px, "close", false));
+    assertEquals(200, buy.status(), buy.body().toString());
+    assertEquals(px, buy.body().path("price").asDouble(), 0.001);
+    assertEquals(1248.30 - px * 100 - 0.65, buy.body().path("balances").path("invest").path("USD").asDouble(), 0.001);
+  }
+
+  @Test
+  void cardOrderRefundDoesNotCreditBalance() throws Exception {
+    var o = new java.util.HashMap<String, Object>(java.util.Map.of("id", "F-000301", "store", "b-doner", "mode", "delivery", "tip", 0, "pay", "card", "plus", false,
+        "lines", java.util.List.of(java.util.Map.of("k", "a", "item", "f13", "q", 2))));
+    assertEquals(200, call("POST", "/api/services/orders", o).status());
+    Res r = call("POST", "/api/services/orders/F-000301/refund", java.util.Map.of("kind", "missing", "lines", java.util.List.of("a")));
+    assertEquals("card", r.body().path("to").asString(), r.body().toString());
+    assertEquals(12480.50, call("GET", "/api/wallet", null).body().path("main").path("TRY").asDouble(), 0.001);
+  }
+
+  @Test
+  void lateRefundOnlyOnce() throws Exception {
+    var o = new java.util.HashMap<String, Object>(java.util.Map.of("id", "F-000401", "store", "b-burger", "mode", "delivery", "tip", 0, "pay", "balance", "plus", false,
+        "lines", java.util.List.of(java.util.Map.of("k", "a", "item", "f1", "q", 1, "opts", java.util.Map.of("Side", "Fries")))));
+    double after = mainTry(call("POST", "/api/services/orders", o));
+    Res first = call("POST", "/api/services/orders/F-000401/refund", java.util.Map.of("kind", "late"));
+    assertEquals(29, first.body().path("refunded").asDouble(), 0.001);
+    Res again = call("POST", "/api/services/orders/F-000401/refund", java.util.Map.of("kind", "late"));
+    assertEquals(0, again.body().path("refunded").asDouble(), 0.001);
+    assertEquals(after + 29, mainTry(again), 0.001);
+  }
+
+  @Test
+  void soldPutsKeepTheirCashAside() throws Exception {
+    // NVDA ~142: a cash-secured put at 140 holds $14,000 aside; the guest has $1,248.30
+    Res csp = call("POST", "/api/invest/options", java.util.Map.of("key", "NVDA|1|csp|140", "qty", 1, "price", 5, "close", false));
+    assertEquals(422, csp.status(), csp.body().toString());
+    // KO is cheaper: check a covered call needs free shares (the guest owns no KO)
+    Res cc = call("POST", "/api/invest/options", java.util.Map.of("key", "AAPL|1|cc|185", "qty", 1, "price", 3, "close", false));
+    assertEquals(422, cc.status(), cc.body().toString());
+  }
+
+  @Test
+  void signOutRevokesTheToken() throws Exception {
+    assertEquals(200, call("GET", "/api/wallet", null).status());
+    assertEquals(200, call("POST", "/api/auth/logout", null).status());
+    assertEquals(401, call("GET", "/api/wallet", null).status());
+  }
+
+  @Test
+  void tooManyWrongPasswordsAreRefused() throws Exception {
+    String email = "rl" + System.nanoTime() + "@example.com";
+    call("POST", "/api/auth/register", java.util.Map.of("name", "Rate Test", "email", email, "password", "correct horse"));
+    token = null;
+    for (int i = 0; i < 3; i++) assertEquals(401, call("POST", "/api/auth/login", java.util.Map.of("email", email, "password", "wrong pass")).status());
+    assertEquals(429, call("POST", "/api/auth/login", java.util.Map.of("email", email, "password", "correct horse")).status());
   }
 }

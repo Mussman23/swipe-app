@@ -36,6 +36,7 @@ public class ProtectedFields {
         .query((rs, i) -> pos.set(rs.getString(1), F.objectNode().put("q", rs.getBigDecimal(2).stripTrailingZeros().doubleValue())
             .put("c", rs.getBigDecimal(3).doubleValue()))).list();
     o.set("positions", pos);
+    o.put("plus", db.sql("select plus from users where id = ?").param(user).query(Boolean.class).optional().orElse(false));
     return o;
   }
 
@@ -43,7 +44,7 @@ public class ProtectedFields {
   public void apply(String app, ObjectNode doc, ObjectNode overlay) {
     JsonNode main = overlay.path("balances").path("main"), inv = overlay.path("balances").path("invest");
     switch (app) {
-      case "svc" -> doc.put("balance", main.path("TRY").asDouble());
+      case "svc" -> { doc.put("balance", main.path("TRY").asDouble()); doc.put("plus", overlay.path("plus").asBoolean()); }
       case "fin" -> {
         ObjectNode bal = F.objectNode();
         for (String c : new String[] {"TRY", "USD", "EUR", "XAU"}) bal.put(c, main.path(c).asDouble());
