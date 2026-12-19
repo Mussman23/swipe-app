@@ -1,5 +1,5 @@
 /* swipe flowers — benchmarks: Çiçeksepeti, Bloom & Wild, Interflora */
-SVC.flowers = {name:'Flowers', home:'flowers', prefix:'C', tag:() => 'Today', plusFreeOver:0, itemNote:false, stageMs:20000, toLabel:'Send to', placeLabel:'Pay and send',
+SVC.flowers = {name:'Flowers', home:'flowers', prefix:'C', tag:() => tagOf('flowers'), plusFreeOver:0, itemNote:false, stageMs:20000, toLabel:'Send to', placeLabel:'Pay and send',
   stages:[['Order received', 'The florist has your order'], ['Being arranged', 'Your bouquet is being made'], ['On the way', 'With the courier'], ['Delivered', 'Delivered to the recipient']],
   doneText:o => `Delivered to ${esc(o.extra.to || 'the recipient')}. We sent you the photo the courier took.`,
   slots:st => [0, 1, 2].flatMap(d => [[10, 14], [14, 18], [18, 21]].map(([a, b]) => [d + '-' + a, `${a}:00–${b}:00`, dayLabel(d), (!d && a + 1 <= +hm(NOW()).slice(0, 2)) || (!d && +hm(NOW()).slice(0, 2) >= 17)])),

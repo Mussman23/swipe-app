@@ -13,7 +13,7 @@ const routeKm = () => pathKm(S.ride.from, S.ride.stops, S.ride.to);
 /* The server prices every ride with the same formula and refuses a different price, so this is only the quote. */
 const fareFor = (mult, from, stops, to) => { const d = pathKm(from, stops, to), t = d * 3.2 + 6; return Math.round((45 + d * 24 + t * 3.5 + stops.length * 25) * mult / 5) * 5; };
 const fare = r => fareFor(r.mult, S.ride.from, S.ride.stops, S.ride.to);
-SVC.ride = {name:'Ride', home:'ride', prefix:'R', tag:() => 'From ₺95', rateStore:'The driver', rateCourier:false, stageMs:15000,
+SVC.ride = {name:'Ride', home:'ride', prefix:'R', tag:() => API.tag('ride', {ride:{minFare:Math.min(...RIDES.map(r => fareFor(r.mult, 'Home', [], 'Home')))}}), rateStore:'The driver', rateCourier:false, stageMs:15000,
   stages:[['Driver on the way', ''], ['Driver arrived', ''], ['On your trip', ''], ['Arrived', '']],
   doneText:o => 'Arrived at ' + esc(o.extra.to) + '.', badTags:['Unsafe driving', 'Route', 'Car cleanliness', 'Rude', 'Late pick-up'],
   helpKinds:[['lost', 'I lost an item'], ['fare', 'Fare is wrong'], ['safety', 'Safety concern'], ['route', 'Driver took a bad route'], ['other', 'Something else']],

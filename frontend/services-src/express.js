@@ -1,5 +1,5 @@
 /* swipe express — benchmarks: Getir, Getir Büyük, Instacart, Gopuff */
-SVC.express = {name:'Express', home:'store/x-swipe', prefix:'X', tag:() => '15 min', plusFreeOver:250, smallOrder:30, bag:4, replacements:true, minBar:true, tips:[0, 15, 30, 45], itemNote:false, stageMs:12000,
+SVC.express = {name:'Express', home:'store/x-swipe', prefix:'X', tag:() => tagOf('express'), plusFreeOver:250, smallOrder:30, bag:4, replacements:true, minBar:true, tips:[0, 15, 30, 45], itemNote:false, stageMs:12000,
   stages:[['Order received', 'We are picking your items'], ['Packed', 'Checked and bagged'], ['On the way', 'Your courier is on the way'], ['Delivered', 'At your door']],
   doneText:o => 'Delivered at ' + hm(o.at + 3 * 12000) + '.' + (o.extra.repl ? ' One item was replaced; see below.' : ''),
   badTags:['Missing item', 'Damaged', 'Short expiry date', 'Wrong replacement', 'Late'],

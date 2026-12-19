@@ -115,6 +115,11 @@ public class ServiceOrders {
   }
 
   /** Same formula as fare() in ride.js: base + distance + time + stops, times the ride type, rounded to ₺5. */
+  /** The cheapest ride there is: the shortest priced distance in the cheapest ride type. */
+  static BigDecimal minRideFare() {
+    return rideFare(Places.km("Home", "Home"), 0, java.util.Collections.min(RIDE_MULT.values()), false);
+  }
+
   static BigDecimal rideFare(double km, int stops, double mult, boolean surge) {
     double t = km * 3.2 + 6;
     double base = 45 + km * 24 + t * 3.5 + stops * 25;

@@ -13,6 +13,16 @@
   const get = k => { try { return JSON.parse(ls.getItem(k) || 'null'); } catch (e) { return null; } };
   const put = (k, v) => rawSet.call(ls, k, typeof v === 'string' ? v : JSON.stringify(v));
 
+  /** The short line under a service: worked out from the catalogue (stores, items, lowest ride fare), '' when unknown. */
+  API.tag = (svc, {stores = [], items = [], ride} = {}) => {
+    if (svc === 'ride') return ride && ride.minFare ? 'From ₺' + ride.minFare : '';
+    if (svc === 'market') { const n = new Set(items.map(i => i.seller).filter(Boolean)).size; return n ? n + (n === 1 ? ' seller' : ' sellers') : ''; }
+    const open = stores.filter(s => s.svc === svc && !s.closed && s.eta).sort((a, b) => a.eta[0] - b.eta[0])[0];
+    if (!open) return '';
+    const [a, b] = open.eta, h = Math.round(a / 60);
+    return svc === 'express' ? a + '–' + b + ' min' : a < 60 ? 'From ' + a + ' min' : 'From ' + h + (h === 1 ? ' hour' : ' hours');
+  };
+
   /* ── HTTP ── */
   async function req(method, path, body, retry = true, key = null) {
     const h = {'Accept': 'application/json'};

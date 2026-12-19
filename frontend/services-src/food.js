@@ -1,5 +1,5 @@
 /* swipe food — benchmarks: Uber Eats, DoorDash, Yemeksepeti, Getir Yemek */
-SVC.food = {name:'Food', home:'food', prefix:'F', tag:() => 'Free delivery', plusFreeOver:300, smallOrder:25, serviceFee:0.02, tips:[0, 20, 40, 60], payAtDoor:true,
+SVC.food = {name:'Food', home:'food', prefix:'F', tag:() => tagOf('food'), plusFreeOver:300, smallOrder:25, serviceFee:0.02, tips:[0, 20, 40, 60], payAtDoor:true,
   modes:[['delivery', 'Delivery'], ['pickup', 'Pickup']], dropoff:true, notePh:'For example: no onions, sauce on the side',
   stages:[['Order sent', 'Waiting for the restaurant to accept'], ['Preparing', 'The restaurant is cooking your order'], ['On the way', 'Your courier picked it up'], ['Delivered', 'Enjoy your meal']],
   doneText:o => o.mode === 'pickup' ? 'Picked up. Enjoy your meal.' : 'Delivered at ' + hm(o.at + 3 * STAGE_MS) + '.', badTags:['Cold or late', 'Missing item', 'Wrong item', 'Taste', 'Packaging', 'Portion size'],

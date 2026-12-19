@@ -1,5 +1,5 @@
 /* swipe water — benchmarks: GetirSu, BiSU, İsteGelsin water */
-SVC.water = {name:'Water', home:'water', prefix:'W', tag:() => 'Same day', plusFreeOver:0, payAtDoor:true, itemNote:false, stageMs:15000, tips:[0, 10, 20],
+SVC.water = {name:'Water', home:'water', prefix:'W', tag:() => tagOf('water'), plusFreeOver:0, payAtDoor:true, itemNote:false, stageMs:15000, tips:[0, 10, 20],
   stages:[['Order sent', 'The dealer is confirming'], ['On the way', 'Your water is on the way'], ['Delivered', 'Delivered and empties collected']],
   doneText:o => 'Delivered. ' + (o.extra.empties ? pl(o.extra.empties, 'empty bottle') + ' taken back.' : ''),
   slots:st => [0, 1].flatMap(d => [[10, 12], [12, 15], [15, 18], [18, 21]].map(([a, b]) => [d + '-' + a, `${a}:00–${b}:00`, d ? 'Tomorrow' : 'Today', !d && a <= +hm(NOW()).slice(0, 2)])),

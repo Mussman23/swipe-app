@@ -52,7 +52,7 @@ a{color:inherit}
 .steps{grid-column:1/-1;display:flex;justify-content:space-between;font-size:12px;color:var(--panel-mute);margin-top:6px}.steps .on{color:var(--bg);font-weight:500}
 .band[data-live] .hello{display:none}.band:not([data-live]) .live{display:none}
 .band[data-live]{padding-top:8px}
-.eta[hidden],.sec[hidden]{display:none}a.li{color:inherit;text-decoration:none}.steps{gap:6px}
+.eta[hidden],.sec[hidden],.ic em[hidden]{display:none}a.li{color:inherit;text-decoration:none}.steps{gap:6px}
 /* services */
 .svc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:-44px}
 .svcsec{padding:0 20px}
@@ -131,15 +131,15 @@ a{color:inherit}
 <header class="top">
 <div class="row1">
 <span class="logo">swipe<i></i></span>
-<button class="ic" type="button" aria-label="Notifications, 2 new" data-msg="Opening notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><em></em></button>
+<button class="ic" type="button" id="bell" aria-label="Notifications" data-msg="Opening notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><em id="bellN" hidden></em></button>
 </div>
-<button class="addr" type="button" id="addrBtn" aria-haspopup="dialog" aria-controls="sheet"><span>Deliver to</span> <b id="addrT">Set address</b><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+<button class="addr" type="button" id="addrBtn" aria-haspopup="dialog" aria-controls="sheet"><span>Deliver to</span> <b id="addrT"></b><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
 <button class="search" type="button" data-msg="Opening search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>Search stores, food, rides</button>
 </header>
 
 <main>
 <div class="band" id="band">
-<div class="hello"><p class="greet">Good evening</p><p class="hl">Everything nearby, in one app.</p></div>
+<div class="hello"><p class="greet" id="greet"></p><p class="hl">Everything nearby, in one app.</p></div>
 <button class="live" type="button" id="live" data-msg="Opening order tracking"><span><small id="lvT"></small><b id="lvS"></b></span><span class="eta" id="lvE"><span id="lvN"></span><small>min</small></span><span class="prog" aria-hidden="true"><i id="lvP"></i></span><span class="steps" id="lvL" aria-hidden="true"></span></button>
 </div>
 <section class="svcsec" aria-labelledby="svcT">
@@ -150,13 +150,13 @@ a{color:inherit}
 <section class="sec" aria-labelledby="monT">
 <div class="sh"><h2 id="monT">Money</h2></div>
 <div class="money">
-<a class="fin" href="/finance/"><span class="mini" aria-hidden="true"></span><span><small>SwipeFinance</small><b>A current account inside swipe</b><span class="d">Free debit card and instant transfers. 5% back in points on swipe orders.</span><span class="cta">Open account</span></span></a>
+<a class="fin" href="/finance/"><span class="mini" aria-hidden="true"></span><span><small>SwipeFinance</small><b id="finB">A current account inside swipe</b><span class="d" id="finD">Free debit card and instant transfers. 5% back in points on swipe orders.</span><span class="cta" id="finC">Open account</span></span></a>
 <a class="cry" href="/invest/"><span><small>SwipeInvest</small><b>Invest in shares and funds</b><span class="d">US and Borsa Istanbul shares, ETFs, funds and options in one portfolio.</span></span><svg width="56" height="32" viewBox="0 0 56 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 26l11-8 9 5 13-14 8 5L54 4"/></svg><span class="risk">Investments can go down as well as up; you can lose money.</span></a>
 <button class="cry" type="button" data-open="SwipeCrypto"><span><small>SwipeCrypto</small><b>Buy and hold crypto</b><span class="d">Bitcoin, Ethereum and more, next to your SwipeFinance balance.</span></span><span class="coins" aria-hidden="true"><i>₿</i><i>Ξ</i><i>₮</i></span><span class="risk">Crypto prices move fast; you can lose money.</span></button>
 </div>
 </section>
 
-<section class="sec" aria-labelledby="promo" aria-roledescription="carousel">
+<section class="sec" aria-labelledby="promo" aria-roledescription="carousel" id="offers" hidden>
 <div class="sh"><h2 id="promo">Offers</h2></div>
 <div class="slides" id="slides"></div>
 <div class="dots" id="dots" role="group" aria-label="Choose offer" data-ds-target="24"></div>
@@ -166,7 +166,7 @@ a{color:inherit}
 <div class="sh"><h2 id="again">Order again</h2></div>
 <div class="list" id="recent"></div>
 </section>
-<p class="note">Design sample: offers, times and counts are example values.</p>
+<p class="note">Design sample: stores, prices and deliveries are example data.</p>
 </main>
 
 <nav class="tabbar" aria-label="Main menu">
@@ -186,6 +186,7 @@ a{color:inherit}
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 
+<script src="/js/api.js"></script>
 <script>
 {
 const I=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -196,19 +197,14 @@ food:'<path d="M5 11a7 7 0 0 1 14 0zM4 13h16M5 16h14a3 3 0 0 1-3 3H8a3 3 0 0 1-3
 ride:'<path d="M5 15l2-6h10l2 6v4H5z"/><circle cx="8" cy="19" r="1.5"/><circle cx="16" cy="19" r="1.5"/>',
 water:'<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
 flowers:'<circle cx="12" cy="8" r="3"/><path d="M12 11v10M12 16c-3 0-5-2-5-4M12 18c3 0 5-2 5-4"/>'};
-const SVC=[['Express','15 min','express'],['Market','32 sellers','market'],['Food','Free delivery','food'],['Ride','From ₺95','ride'],['Water','Same day','water'],['Flowers','Today','flowers']];
-const SLIDES=[
-{e:'Express',h:'Up to 30% off fruit and vegetables',p:'Until Sunday',go:'See offer',to:'swipe express'},
-{e:'Food',h:'Free delivery from selected restaurants',p:'Every day until 8 pm',go:'See restaurants',to:'swipe food'},
-{e:'Water',h:'Second 19 L bottle at half price',p:'Same-day delivery',go:'Order water',to:'swipe water'}];
+const SVC=[['Express','express'],['Market','market'],['Food','food'],['Ride','ride'],['Water','water'],['Flowers','flowers']];
+let SLIDES=[];
 
 const $=id=>document.getElementById(id);
 const toast=$('toast');let tt;
 const say=m=>{toast.textContent=m;toast.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>toast.classList.remove('on'),4000)};
 
-$('svc').innerHTML=SVC.map(s=>`<button type="button" class="tile" data-open="swipe ${s[0].toLowerCase()}"><span class="bub">${I(P[s[2]])}</span><span><b>${s[0]}</b><small>${s[1]}</small></span></button>`).join('');
-$('slides').innerHTML=SLIDES.map((s,i)=>`<button type="button" class="slide" data-open="${s.to}" aria-roledescription="slide" aria-label="${i+1} of ${SLIDES.length}: ${s.h}"><span><span class="e">${s.e}</span><span class="h">${s.h}</span><span class="p">${s.p}</span></span><span class="go">${s.go}</span></button>`).join('');
-$('dots').innerHTML=SLIDES.map((s,i)=>`<button type="button" aria-label="Offer ${i+1}" aria-current="${i===0}"><i></i></button>`).join('');
+$('svc').innerHTML=SVC.map(s=>`<button type="button" class="tile" data-open="swipe ${s[1]}"><span class="bub">${I(P[s[1]])}</span><span><b>${s[0]}</b><small data-tag="${s[1]}">&nbsp;</small></span></button>`).join('');
 
 /* live order: the newest order still on its way, with the same stages and timing as its tracking page.
    Read from this device's copy of the services app, or the account's copy on the server when that is newer.
@@ -219,8 +215,14 @@ market:['Order confirmed|Confirmed','Preparing','Shipped','Out for delivery|Out 
 ride:['Driver on the way|On the way','Your driver is here|Here','On your trip|On trip','You have arrived|Arrived']};
 const LATE=120000,lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 let cloud=null;
-const orders=()=>{let d=null;try{d=JSON.parse(lsGet('swipe.svc'))}catch(e){}
-if(cloud&&cloud.doc&&cloud.rev>(+lsGet('swipe.rev.svc')||0))d=cloud.doc;return d&&Array.isArray(d.orders)?d.orders:[]};
+const local=k=>{try{return JSON.parse(lsGet(k))}catch(e){return null}};
+/* the services state: this device's copy, or the server's when its revision is newer */
+const svcDoc=()=>cloud&&cloud.doc&&cloud.rev>(+lsGet('swipe.rev.svc')||0)?cloud.doc:local('swipe.svc');
+const orders=()=>{const d=svcDoc();return d&&Array.isArray(d.orders)?d.orders:[]};
+const auth=()=>{const t=lsGet('swipe.auth');return t&&/^http/.test(location.protocol)?{Authorization:'Bearer '+t}:null};
+const saveSvc=change=>{const doc=svcDoc()||{},rev=Math.max(+lsGet('swipe.rev.svc')||0,cloud?+cloud.rev||0:0)+1;change(doc);
+try{localStorage.setItem('swipe.svc',JSON.stringify(doc));localStorage.setItem('swipe.rev.svc',String(rev))}catch(e){}
+const h=auth();if(h)fetch('/api/state/svc',{method:'PUT',keepalive:true,headers:{...h,'Content-Type':'application/json'},body:JSON.stringify({doc,rev})}).catch(()=>{})};
 const paintLive=()=>{const now=Date.now();
 const act=orders().filter(o=>STG[o.svc]&&o.status!=='cancelled'&&!o.sched).map(o=>{const n=STG[o.svc].length-1,ms=o.stageMs||18000;return{o,n,ms,past:now-o.at,end:n*ms}}).filter(x=>x.past<x.end+LATE);
 const run=act.filter(x=>x.past<x.end),x=(run.length?run:act).sort((a,b)=>b.o.at-a.o.at)[0];
@@ -241,28 +243,55 @@ const key=L.map(o=>o.id+o.total).join();if($('recent').dataset.k===key)return;$(
 $('recent').replaceChildren(...L.map(o=>{const a=document.createElement('a');a.className='li';a.href=SV+'track/'+encodeURIComponent(o.id);
 a.innerHTML='<span class="ico">'+I(P[o.svc])+'</span><span><b></b><small></small></span><span class="ar" aria-hidden="true">›</span>';
 a.querySelector('b').textContent=o.title||'Order';a.querySelector('small').textContent=o.svc[0].toUpperCase()+o.svc.slice(1)+' · '+day(o.at)+' · ₺'+Number(o.total||0).toLocaleString('en-US',{minimumFractionDigits:o.total%1?2:0,maximumFractionDigits:2});return a}))};
-const pull=()=>{const t=lsGet('swipe.auth');if(!t||!/^http/.test(location.protocol))return;
-fetch('/api/state/svc',{headers:{Authorization:'Bearer '+t}}).then(r=>r.ok?r.json():null).then(j=>{if(j){cloud=j;paintLive();paintAgain()}}).catch(()=>{})};
-const wake=()=>{if(!document.hidden){paintLive();paintAgain();pull()}};
+/* name, bell, address and balance of this account */
+let fin=null;
+const money=n=>'₺'+Number(n).toLocaleString('en-US',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});
+const paintMe=()=>{const h=new Date().getHours(),u=local('swipe.user'),name=u&&u.name&&!u.guest&&u.name!=='Guest'?', '+String(u.name).split(' ')[0]:'';
+$('greet').textContent=(h<5||h>=18?'Good evening':h<12?'Good morning':'Good afternoon')+name;
+const d=svcDoc(),n=(d&&d.inbox||[]).filter(x=>!x.read&&x.id!=='n1'&&x.id!=='n2').length;
+$('bellN').hidden=!n;$('bell').setAttribute('aria-label','Notifications'+(n?', '+n+' new':''));
+if(!sheet.classList.contains('on'))paint();
+const f=fin&&fin.doc&&fin.rev>(+lsGet('swipe.rev.fin')||0)?fin.doc:local('swipe.fin2'),bal=cloud&&cloud.balances&&cloud.balances.main;
+if(f&&f.activated&&bal){$('finB').textContent=f.hide?'•••':'₺'+Number(bal.TRY).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});$('finD').textContent=f.hide?'Balance hidden':'Turkish lira balance';$('finC').textContent='Open SwipeFinance'}};
+/* tiles and offers from the catalogue: real discounts, free delivery and the first-order code while it is unused */
+let cat=null;
+const paintCat=()=>{if(!cat)return;
+document.querySelectorAll('[data-tag]').forEach(e=>{e.textContent=API.tag(e.dataset.tag,cat)||'\u00a0'});
+const off=i=>Math.round((1-i.price/i.was)*100),svcOf=i=>(cat.stores.find(s=>s.id===i.store)||{}).svc;
+const deals=cat.items.filter(i=>i.was>i.price&&i.soldOut!==true&&!i.out).sort((a,b)=>off(b)-off(a));
+const L=[];
+if(!orders().some(o=>o.svc==='food'&&o.promo))L.push({e:'Food',h:'₺50 off with code SWIPE50',p:'Once, up to half of your basket',go:'See restaurants',to:SV+'food'});
+for(const k of ['market','express']){const i=deals.find(x=>svcOf(x)===k);if(i)L.push({e:k[0].toUpperCase()+k.slice(1),h:i.n+', '+off(i)+'% off',p:money(i.price)+', was '+money(i.was),go:'See offer',to:SV+(k==='market'?'product/'+i.id:'store/'+i.store)})}
+const f=cat.stores.find(s=>s.svc==='food'&&s.fee===0&&!s.closed);if(f)L.push({e:'Food',h:'Free delivery from '+f.n,p:f.eta[0]+'–'+f.eta[1]+' min',go:'See menu',to:SV+'store/'+f.id});
+if(JSON.stringify(L)===JSON.stringify(SLIDES))return;SLIDES=L;idx=0;$('offers').hidden=!L.length;
+sl.innerHTML=L.map((s,i)=>'<button type="button" class="slide" data-go="'+esc(s.to)+'" aria-roledescription="slide" aria-label="'+(i+1)+' of '+L.length+': '+esc(s.h)+'"><span><span class="e">'+esc(s.e)+'</span><span class="h">'+esc(s.h)+'</span><span class="p">'+esc(s.p)+'</span></span><span class="go">'+esc(s.go)+'</span></button>').join('');
+$('dots').innerHTML=L.map((s,i)=>'<button type="button" aria-label="Offer '+(i+1)+'" aria-current="'+(i===0)+'"><i></i></button>').join('');dots=[...$('dots').children];sl.scrollTo({left:0});restart()};
+const paintAll=()=>{paintLive();paintAgain();paintMe();paintCat()};
+const getJ=(u,headers)=>fetch(u,headers?{headers}:undefined).then(r=>r.ok?r.json():null).catch(()=>null);
+const pull=()=>{if(!/^http/.test(location.protocol))return;const h=auth();
+if(!cat)getJ('/api/catalog/services').then(j=>{if(j){cat=j;paintCat()}});
+if(h)Promise.all([getJ('/api/state/svc',h),getJ('/api/state/fin',h)]).then(([s,f])=>{if(s)cloud=s;if(f)fin=f;paintAll()})};
+const wake=()=>{if(!document.hidden){paintAll();pull()}};
 
 /* carousel */
-const sl=$('slides'),dots=[...$('dots').children];let idx=0,timer;
+const sl=$('slides');let dots=[];let idx=0,timer;
 const rm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 const show=i=>{idx=(i+SLIDES.length)%SLIDES.length;sl.scrollTo({left:sl.children[idx].offsetLeft-20,behavior:rm()?'auto':'smooth'})};
 sl.addEventListener('scroll',()=>requestAnimationFrame(()=>{idx=Math.round(sl.scrollLeft/(sl.children[0].offsetWidth+8));dots.forEach((d,j)=>d.setAttribute('aria-current',j===idx))}),{passive:true});
-const restart=()=>{clearInterval(timer);if(!rm())timer=setInterval(()=>show(idx+1),5000)};
-dots.forEach((d,i)=>d.onclick=()=>{show(i);restart()});
+const restart=()=>{clearInterval(timer);if(!rm()&&SLIDES.length>1)timer=setInterval(()=>show(idx+1),5000)};
+$('dots').addEventListener('click',e=>{const i=dots.indexOf(e.target.closest('button'));if(i>=0){show(i);restart()}});
 sl.addEventListener('pointerdown',()=>clearInterval(timer));sl.addEventListener('focusin',()=>clearInterval(timer));
 sl.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){show(idx+1);e.preventDefault()}if(e.key==='ArrowLeft'){show(idx-1);e.preventDefault()}});
-restart();
 
 /* address sheet */
-const ADDR=[{id:'ev',t:'Home',s:'Caferağa Mah. Moda Cad. No 12, Kadıköy'},{id:'is',t:'Work',s:'Esentepe Mah. Büyükdere Cad. No 185, Şişli'}];
+/* the services app's addresses and choice; the defaults are the ones it gives a new account */
+const ADDR0=[{"id":"home","label":"Home","line":"Moda Caddesi 41, flat 6","area":"Moda, Kadıköy"},{"id":"work","label":"Work","line":"Büyükdere Caddesi 185, floor 12","area":"Levent, Beşiktaş"}];
+const addrs=()=>{const d=svcDoc();return d&&Array.isArray(d.addrs)&&d.addrs.length?d.addrs:ADDR0};
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const PIN=I('<path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/>');
-let sel=null;try{sel=localStorage.getItem('swipe.addr')}catch(e){}
-const paint=()=>{const a=ADDR.find(x=>x.id===sel);$('addrT').textContent=a?a.t:'Set address';
-$('opts').innerHTML=ADDR.map(x=>`<button type="button" class="opt" role="radio" aria-checked="${x.id===sel}" data-a="${x.id}"><span class="ico">${PIN}</span><span><b>${x.t}</b><small>${x.s}</small></span><span class="chk" aria-hidden="true"></span></button>`).join('')};
-paint();
+let sel='home';
+const paint=()=>{const L=addrs(),d=svcDoc();sel=d&&L.some(x=>x.id===d.addr)?d.addr:L[0].id;$('addrT').textContent=L.find(x=>x.id===sel).label;
+$('opts').innerHTML=L.map(x=>`<button type="button" class="opt" role="radio" aria-checked="${x.id===sel}" data-a="${esc(x.id)}"><span class="ico">${PIN}</span><span><b>${esc(x.label)}</b><small>${esc([x.line,x.area].filter(Boolean).join(', '))}</small></span><span class="chk" aria-hidden="true"></span></button>`).join('')};
 const sheet=$('sheet'),scrim=$('scrim');let last;sheet.inert=true;
 const bgEls=()=>document.querySelectorAll('.top,main,.tabbar');
 const open=()=>{last=document.activeElement;bgEls().forEach(e=>e.inert=true);sheet.inert=false;sheet.classList.add('on');scrim.classList.add('on');sheet.setAttribute('aria-hidden','false');(sheet.querySelector('[aria-checked=true]')||sheet.querySelector('.opt')).focus()};
@@ -270,15 +299,15 @@ const close=()=>{bgEls().forEach(e=>e.inert=false);sheet.inert=true;sheet.classL
 sheet.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const f=[...sheet.querySelectorAll('button')];const i=f.indexOf(document.activeElement);if(e.shiftKey&&i<=0){f[f.length-1].focus();e.preventDefault()}else if(!e.shiftKey&&i===f.length-1){f[0].focus();e.preventDefault()}});
 $('addrBtn').onclick=open;scrim.onclick=close;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet.classList.contains('on'))close()});
-$('opts').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;sel=b.dataset.a;try{localStorage.setItem('swipe.addr',sel)}catch(e){}paint();close();say('Delivering to '+ADDR.find(x=>x.id===sel).t)};
-$('addNew').onclick=()=>{close();say('Opening new address form')};
+$('opts').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.dataset.a;saveSvc(d=>{d.addr=id});paint();close();say('Delivering to '+addrs().find(x=>x.id===sel).label)};
+$('addNew').onclick=()=>{location.href=SV+'addresses'};
 
 /* every entry point opens the working app for that service */
 const SV='/services/#',INV='/invest/#';
 const TO={'swipe express':SV+'store/x-swipe','swipe market':SV+'mhome','swipe food':SV+'food','swipe ride':SV+'ride','swipe water':SV+'water','swipe flowers':SV+'flowers','SwipeCrypto':INV+'coin/BTC',
 'Opening account':SV+'account','Opening activity':SV+'orders','Opening notifications':SV+'inbox','Opening order tracking':SV+'orders','Opening search':SV+'search','Opening services':SV+'home'};
 const launch=(k,label)=>{say('Opening '+label);if(TO[k])location.href=TO[k]};
-document.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o){if(!sel){say('Choose an address first');setTimeout(open,700);return}launch(o.dataset.open,o.dataset.open);return}
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){location.href=g.dataset.go;return}const o=e.target.closest('[data-open]');if(o){launch(o.dataset.open,o.dataset.open);return}
 const m=e.target.closest('[data-msg]');if(m){if(TO[m.dataset.msg])launch(m.dataset.msg,m.dataset.msg.replace(/^Opening /,''));else say(m.dataset.msg)}});
 /* started last: the card's link lives in TO above */
 wake();setInterval(()=>{if(!document.hidden){paintLive();paintAgain()}},1000);

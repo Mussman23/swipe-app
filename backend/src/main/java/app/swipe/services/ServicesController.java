@@ -29,7 +29,11 @@ public class ServicesController {
   public record Plus(boolean on) {}
 
   @GetMapping("/api/catalog/services")
-  public Map<String, Object> catalog() { return catalog.all(); }
+  public Map<String, Object> catalog() {
+    Map<String, Object> all = new java.util.LinkedHashMap<>(catalog.all());
+    all.put("ride", Map.of("minFare", ServiceOrders.minRideFare()));
+    return all;
+  }
 
   /** swipe+ membership: the first month is a free trial, so nothing is charged yet. */
   @PostMapping("/api/services/plus")

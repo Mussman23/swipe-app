@@ -47,12 +47,12 @@ const DEF = {
   lists:{'Weekly basics':['milk','bread','eggs','bananas']}, waterSub:null, deposit:{own:1},
   ride:{from:'Current location', to:'', stops:[], type:'swipe', when:'now', pay:'balance', women:false, quiet:false},
   rides:[], places:[{l:'Home', a:'Moda, Kadıköy'}, {l:'Work', a:'Levent, Beşiktaş'}, {l:'Sabiha Gökçen Airport', a:'Pendik, İstanbul'}],
-  theme:'light', inbox:[
-    {id:'n1', t:'Your water subscription is ready to set up', d:'Choose a day and we deliver every week. Empty bottles go back with the courier.', go:'water', read:false},
-    {id:'n2', t:'Price drop on a saved item', d:'Wireless earbuds Pro 2 is now ₺1,899 at Northwind Audio.', go:'product/m1', read:false}],
+  theme:'light', inbox:[],
+  /* notifications come from real events, such as an order being placed;
+     the samples n1 and n2 of earlier versions are dropped when a saved copy is read */
   notif:{orders:true, offers:false, rides:true}, repl:'best', utensils:false, sim:{noCouriers:false}
 };
-let S = (() => { try { const s = JSON.parse(localStorage.getItem('swipe.svc') || 'null'); return s ? Object.assign(structuredClone(DEF), s) : structuredClone(DEF); } catch (e) { return structuredClone(DEF); } })();
+let S = (() => { try { const s = JSON.parse(localStorage.getItem('swipe.svc') || 'null'); return s ? Object.assign(structuredClone(DEF), s) : structuredClone(DEF); } catch (e) { return structuredClone(DEF); } })(); S.inbox = S.inbox.filter(x => x.id !== 'n1' && x.id !== 'n2');
 const save = () => { API.fix(S); try { localStorage.setItem('swipe.svc', JSON.stringify(S)); } catch (e) {} };
 { const q = new URLSearchParams(location.search); if (q.get('plus') === '1') S.plus = true; if (['light','dark','device'].includes(q.get('theme'))) S.theme = q.get('theme'); if (q.get('sim') === 'nocouriers') S.sim.noCouriers = true; }
 const mq = matchMedia('(prefers-color-scheme: dark)');
@@ -91,7 +91,7 @@ const STAGE_MS = 18000;
 const orderStage = o => o.status === 'cancelled' ? -1 : Math.min(SVC[o.svc].stages.length - 1, Math.floor((NOW() - o.at) / (o.stageMs || STAGE_MS)));
 const orderDone = o => o.status === 'cancelled' || orderStage(o) >= SVC[o.svc].stages.length - 1;
 const activeOrders = () => S.orders.filter(o => !orderDone(o) && !o.sched);
-const etaMin = o => { const st = SVC[o.svc].stages.length - 1, left = Math.max(0, st * (o.stageMs || STAGE_MS) - (NOW() - o.at)); return Math.max(1, Math.round(o.etaMin * left / (st * (o.stageMs || STAGE_MS)))); };
+const etaMin = o => { const st = SVC[o.svc].stages.length - 1, left = Math.max(0, st * (o.stageMs || STAGE_MS) - (NOW() - o.at)); return Math.max(1, Math.round(o.etaMin * left / (st * (o.stageMs || STAGE_MS)))); }; const tagOf = k => API.tag(k, {stores:Object.values(STORES), items:Object.values(ITEMS)});
 
 /* ───────── UI building blocks ───────── */
 const toast = $('toast'); let tt;
@@ -165,8 +165,8 @@ R.home = () => { const act = activeOrders(); const lo = act[0];
   ${lo ? liveCard(lo) : ''}
   <div class="svcgrid">${SVC_ORDER.map((k, i) => { const c = SVC[k]; return `<button type="button" class="svc${i < 2 ? '' : ''}" data-go="${c.home}">${ico(I[k])}<span><b>${c.name}</b><small>${c.tag()}</small></span></button>`; }).join('')}</div>
   ${S.plus ? `<button type="button" class="plus" data-go="plus"><span class="pl">swipe+<i aria-hidden="true"></i></span><span><b>Member</b>Free delivery on food and express, 5% back on rides</span></button>` : `<button type="button" class="plus" data-go="plus"><span class="pl">swipe+<i aria-hidden="true"></i></span><span><b>Try swipe+ free for 30 days</b>Free delivery, member prices and 5% back on rides. ₺99 a month after, cancel any time.</span></button>`}
-  <div class="sh"><h2>Order again</h2><button class="more" type="button" data-go="orders">All</button></div>
-  <div class="list">${reorderRows()}</div>
+  ${reorderRows() ? `<div class="sh"><h2>Order again</h2><button class="more" type="button" data-go="orders">All</button></div>
+  <div class="list">${reorderRows()}</div>` : ''}
   <div class="sh"><h2>Money</h2></div>
   <div class="list"><a class="row" href="/finance/"><span class="tk" aria-hidden="true">${ico(I.wallet)}</span><span class="main"><b>SwipeFinance</b><small>Balance ${tl(S.balance)} · pays for every swipe service</small></span></a>
   <a class="row" href="/invest/"><span class="tk" aria-hidden="true">₿</span><span class="main"><b>SwipeCrypto and investing</b><small>Shares, funds, options and crypto</small></span></a></div>
@@ -174,8 +174,8 @@ R.home = () => { const act = activeOrders(); const lo = act[0];
 const liveCard = o => { const c = SVC[o.svc], st = orderStage(o), n = c.stages.length;
   return `<button type="button" class="live" data-go="track/${o.id}"><small>${c.name} · ${esc(o.title)}</small><b>${c.stages[st][0]}${o.svc === 'market' ? '' : ' · ' + etaMin(o) + ' min'}</b><span class="pg" aria-hidden="true">${c.stages.map((_, i) => `<i class="${i <= st ? 'on' : ''}"></i>`).join('')}</span><span class="vh">Step ${st + 1} of ${n}</span></button>`; };
 const reorderRows = () => { const done = S.orders.filter(o => orderDone(o) && o.status !== 'cancelled' && o.lines).slice(0, 3);
-  const sample = [['food', 'b-burger', 'Burger Yard', 'Smash burger, fries · Sun'], ['express', 'x-swipe', 'swipe express', 'Milk, bread, eggs and 4 more · Yesterday']];
-  const rows = done.length ? done.map(o => [o.svc, o.store, STORES[o.store].n, o.lines.map(l => ITEMS[l.item].n).slice(0, 2).join(', ') + ' · ' + tl0(o.total)]) : sample;
+  /* finished orders only; the section is hidden when there are none */
+  const rows = done.map(o => [o.svc, o.store, STORES[o.store].n, o.lines.map(l => ITEMS[l.item].n).slice(0, 2).join(', ') + ' · ' + tl0(o.total)]);
   return rows.map(([svc, sid, n, d]) => `<button type="button" class="row" data-go="store/${sid}"><span class="tk" aria-hidden="true">${ico(I[svc])}</span><span class="main"><b>${esc(n)}</b><small>${esc(d)}</small></span></button>`).join(''); };
 
 /* store page (generic; services can override the body with cfg.storeBody) */
@@ -295,7 +295,7 @@ after.checkout = id => { const st = STORES[id]; const cfg = SVC[st.svc];
     const o = {id:oid, svc:st.svc, store:id, title:st.n, lines:structuredClone(S.carts[id]), sub:f.sub, del, fees:f.small + f.service + f.bag, tip:CO.tip || 0, promo, total:tot,
       at:NOW(), etaMin:st.eta[1], mode:CO.mode, pay:S.pay, sched:CO.when === 'later' ? CO.slot : null, addr:ADDR().label + ', ' + ADDR().area, status:'placed', extra:structuredClone(CO.extra), stageMs:cfg.stageMs};
     S.points += Math.floor(tot * (S.plus ? 0.05 : 0.02)); S.orders.unshift(o); delete S.carts[id];
-    S.inbox.unshift({id:'n' + NOW(), t:`${cfg.name}: order placed`, d:`${st.n} · ${tl(tot)}`, go:'track/' + o.id, read:true}); save(); CO = {}; location.hash = 'track/' + o.id; }); };
+    S.inbox.unshift({id:'n' + NOW(), t:`${cfg.name}: order placed`, d:`${st.n} · ${tl(tot)}`, go:'track/' + o.id, read:false}); save(); CO = {}; location.hash = 'track/' + o.id; }); };
 
 /* tracking */
 R.track = id => { const o = S.orders.find(x => x.id === id); if (!o) return bar('Order') + '<p class="empty">This order is no longer available.</p>';

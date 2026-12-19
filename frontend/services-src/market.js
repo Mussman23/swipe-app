@@ -1,5 +1,5 @@
 /* swipe market — benchmarks: Trendyol, Hepsiburada, Amazon */
-SVC.market = {name:'Market', home:'mhome', prefix:'M', tag:() => '32 sellers', plusFreeOver:0, timing:false, itemNote:false, stageMs:25000, rateStore:'The product and seller', rateCourier:false,
+SVC.market = {name:'Market', home:'mhome', prefix:'M', tag:() => tagOf('market'), plusFreeOver:0, timing:false, itemNote:false, stageMs:25000, rateStore:'The product and seller', rateCourier:false,
   stages:[['Order confirmed', 'The seller has your order'], ['Preparing', 'The seller is packing it'], ['Shipped', 'With the cargo company · tracking 7281 4402 19'], ['Out for delivery', 'Arrives today by 19:00'], ['Delivered', 'Delivered to your door']],
   doneText:o => 'Delivered. You can return it free until ' + dayLabel(15) + '.',
   helpKinds:[['damaged', 'Arrived damaged'], ['wrong', 'Wrong product or size'], ['missing', 'Missing item'], ['late', 'Not arrived'], ['other', 'Something else']],
@@ -12,7 +12,7 @@ SVC.market = {name:'Market', home:'mhome', prefix:'M', tag:() => '32 sellers', p
 const mDelivery = () => 'Arrives ' + dayLabel(2) + ' to ' + ADDR().label;
 const SELLERS = {nw:{n:'Northwind Audio', r:9.6, f:'12.4k'}, ka:{n:'Kadıköy Textile', r:9.2, f:'3.1k'}, ev:{n:'Evim Home', r:8.9, f:'8.8k'}, sp:{n:'Peak Sports', r:9.4, f:'5.2k'}, bk:{n:'Kitapçı', r:9.8, f:'21k'}};
 const MP = (id, cat, n, price, sel, x={}) => ({id, sec:cat, n, price, seller:sel, ...x});
-addStore({id:'m-market', svc:'market', n:'swipe market', mono:'sm', cuisine:'Marketplace', area:'32 sellers', rating:4.6, reviews:51000, eta:[1440, 2880], fee:0, items:[
+addStore({id:'m-market', svc:'market', n:'swipe market', mono:'sm', cuisine:'Marketplace', area:'5 sellers', rating:4.6, reviews:51000, eta:[1440, 2880], fee:0, items:[
   MP('m1', 'Electronics', 'Wireless earbuds Pro 2', 1899, 'nw', {was:2399, r:4.6, rc:3812, other:[['ev', 1949], ['sp', 2049]], opts:[{n:'Colour', req:1, c:[['Black', 0], ['White', 0], ['Sand', 0]]}], spec:[['Battery', 'Up to 30 hours with case'], ['Noise cancelling', 'Yes'], ['Warranty', '2 years, Türkiye distributor']], hist:[2399, 2399, 2199, 2299, 1999, 1899]}),
   MP('m2', 'Electronics', 'Phone charger 30 W', 449, 'nw', {r:4.7, rc:1204, spec:[['Ports', 'USB-C'], ['Warranty', '2 years']]}),
   MP('m3', 'Fashion', 'Cotton crew-neck t-shirt', 299, 'ka', {was:399, r:4.4, rc:9870, opts:[{n:'Size', req:1, c:[['XS', 0], ['S', 0], ['M', 0], ['L', 0], ['XL', 0]]}, {n:'Colour', req:1, c:[['Ecru', 0], ['Navy', 0], ['Black', 0]]}], spec:[['Material', '100% organic cotton'], ['Fit', 'Regular'], ['Model wears', 'M, height 1.82 m']], fit:'Fits true to size (78% of reviews)'}),

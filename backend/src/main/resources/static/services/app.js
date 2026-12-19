@@ -48,12 +48,12 @@ const DEF = {
   lists:{'Weekly basics':['milk','bread','eggs','bananas']}, waterSub:null, deposit:{own:1},
   ride:{from:'Current location', to:'', stops:[], type:'swipe', when:'now', pay:'balance', women:false, quiet:false},
   rides:[], places:[{l:'Home', a:'Moda, Kadıköy'}, {l:'Work', a:'Levent, Beşiktaş'}, {l:'Sabiha Gökçen Airport', a:'Pendik, İstanbul'}],
-  theme:'light', inbox:[
-    {id:'n1', t:'Your water subscription is ready to set up', d:'Choose a day and we deliver every week. Empty bottles go back with the courier.', go:'water', read:false},
-    {id:'n2', t:'Price drop on a saved item', d:'Wireless earbuds Pro 2 is now ₺1,899 at Northwind Audio.', go:'product/m1', read:false}],
+  theme:'light', inbox:[],
+  /* notifications come from real events, such as an order being placed;
+     the samples n1 and n2 of earlier versions are dropped when a saved copy is read */
   notif:{orders:true, offers:false, rides:true}, repl:'best', utensils:false, sim:{noCouriers:false}
 };
-let S = (() => { try { const s = JSON.parse(localStorage.getItem('swipe.svc') || 'null'); return s ? Object.assign(structuredClone(DEF), s) : structuredClone(DEF); } catch (e) { return structuredClone(DEF); } })();
+let S = (() => { try { const s = JSON.parse(localStorage.getItem('swipe.svc') || 'null'); return s ? Object.assign(structuredClone(DEF), s) : structuredClone(DEF); } catch (e) { return structuredClone(DEF); } })(); S.inbox = S.inbox.filter(x => x.id !== 'n1' && x.id !== 'n2');
 const save = () => { API.fix(S); try { localStorage.setItem('swipe.svc', JSON.stringify(S)); } catch (e) {} };
 { const q = new URLSearchParams(location.search); if (q.get('plus') === '1') S.plus = true; if (['light','dark','device'].includes(q.get('theme'))) S.theme = q.get('theme'); if (q.get('sim') === 'nocouriers') S.sim.noCouriers = true; }
 const mq = matchMedia('(prefers-color-scheme: dark)');
@@ -92,7 +92,7 @@ const STAGE_MS = 18000;
 const orderStage = o => o.status === 'cancelled' ? -1 : Math.min(SVC[o.svc].stages.length - 1, Math.floor((NOW() - o.at) / (o.stageMs || STAGE_MS)));
 const orderDone = o => o.status === 'cancelled' || orderStage(o) >= SVC[o.svc].stages.length - 1;
 const activeOrders = () => S.orders.filter(o => !orderDone(o) && !o.sched);
-const etaMin = o => { const st = SVC[o.svc].stages.length - 1, left = Math.max(0, st * (o.stageMs || STAGE_MS) - (NOW() - o.at)); return Math.max(1, Math.round(o.etaMin * left / (st * (o.stageMs || STAGE_MS)))); };
+const etaMin = o => { const st = SVC[o.svc].stages.length - 1, left = Math.max(0, st * (o.stageMs || STAGE_MS) - (NOW() - o.at)); return Math.max(1, Math.round(o.etaMin * left / (st * (o.stageMs || STAGE_MS)))); }; const tagOf = k => API.tag(k, {stores:Object.values(STORES), items:Object.values(ITEMS)});
 
 /* ───────── UI building blocks ───────── */
 const toast = $('toast'); let tt;
@@ -166,8 +166,8 @@ R.home = () => { const act = activeOrders(); const lo = act[0];
   ${lo ? liveCard(lo) : ''}
   <div class="svcgrid">${SVC_ORDER.map((k, i) => { const c = SVC[k]; return `<button type="button" class="svc${i < 2 ? '' : ''}" data-go="${c.home}">${ico(I[k])}<span><b>${c.name}</b><small>${c.tag()}</small></span></button>`; }).join('')}</div>
   ${S.plus ? `<button type="button" class="plus" data-go="plus"><span class="pl">swipe+<i aria-hidden="true"></i></span><span><b>Member</b>Free delivery on food and express, 5% back on rides</span></button>` : `<button type="button" class="plus" data-go="plus"><span class="pl">swipe+<i aria-hidden="true"></i></span><span><b>Try swipe+ free for 30 days</b>Free delivery, member prices and 5% back on rides. ₺99 a month after, cancel any time.</span></button>`}
-  <div class="sh"><h2>Order again</h2><button class="more" type="button" data-go="orders">All</button></div>
-  <div class="list">${reorderRows()}</div>
+  ${reorderRows() ? `<div class="sh"><h2>Order again</h2><button class="more" type="button" data-go="orders">All</button></div>
+  <div class="list">${reorderRows()}</div>` : ''}
   <div class="sh"><h2>Money</h2></div>
   <div class="list"><a class="row" href="/finance/"><span class="tk" aria-hidden="true">${ico(I.wallet)}</span><span class="main"><b>SwipeFinance</b><small>Balance ${tl(S.balance)} · pays for every swipe service</small></span></a>
   <a class="row" href="/invest/"><span class="tk" aria-hidden="true">₿</span><span class="main"><b>SwipeCrypto and investing</b><small>Shares, funds, options and crypto</small></span></a></div>
@@ -175,8 +175,8 @@ R.home = () => { const act = activeOrders(); const lo = act[0];
 const liveCard = o => { const c = SVC[o.svc], st = orderStage(o), n = c.stages.length;
   return `<button type="button" class="live" data-go="track/${o.id}"><small>${c.name} · ${esc(o.title)}</small><b>${c.stages[st][0]}${o.svc === 'market' ? '' : ' · ' + etaMin(o) + ' min'}</b><span class="pg" aria-hidden="true">${c.stages.map((_, i) => `<i class="${i <= st ? 'on' : ''}"></i>`).join('')}</span><span class="vh">Step ${st + 1} of ${n}</span></button>`; };
 const reorderRows = () => { const done = S.orders.filter(o => orderDone(o) && o.status !== 'cancelled' && o.lines).slice(0, 3);
-  const sample = [['food', 'b-burger', 'Burger Yard', 'Smash burger, fries · Sun'], ['express', 'x-swipe', 'swipe express', 'Milk, bread, eggs and 4 more · Yesterday']];
-  const rows = done.length ? done.map(o => [o.svc, o.store, STORES[o.store].n, o.lines.map(l => ITEMS[l.item].n).slice(0, 2).join(', ') + ' · ' + tl0(o.total)]) : sample;
+  /* finished orders only; the section is hidden when there are none */
+  const rows = done.map(o => [o.svc, o.store, STORES[o.store].n, o.lines.map(l => ITEMS[l.item].n).slice(0, 2).join(', ') + ' · ' + tl0(o.total)]);
   return rows.map(([svc, sid, n, d]) => `<button type="button" class="row" data-go="store/${sid}"><span class="tk" aria-hidden="true">${ico(I[svc])}</span><span class="main"><b>${esc(n)}</b><small>${esc(d)}</small></span></button>`).join(''); };
 
 /* store page (generic; services can override the body with cfg.storeBody) */
@@ -296,7 +296,7 @@ after.checkout = id => { const st = STORES[id]; const cfg = SVC[st.svc];
     const o = {id:oid, svc:st.svc, store:id, title:st.n, lines:structuredClone(S.carts[id]), sub:f.sub, del, fees:f.small + f.service + f.bag, tip:CO.tip || 0, promo, total:tot,
       at:NOW(), etaMin:st.eta[1], mode:CO.mode, pay:S.pay, sched:CO.when === 'later' ? CO.slot : null, addr:ADDR().label + ', ' + ADDR().area, status:'placed', extra:structuredClone(CO.extra), stageMs:cfg.stageMs};
     S.points += Math.floor(tot * (S.plus ? 0.05 : 0.02)); S.orders.unshift(o); delete S.carts[id];
-    S.inbox.unshift({id:'n' + NOW(), t:`${cfg.name}: order placed`, d:`${st.n} · ${tl(tot)}`, go:'track/' + o.id, read:true}); save(); CO = {}; location.hash = 'track/' + o.id; }); };
+    S.inbox.unshift({id:'n' + NOW(), t:`${cfg.name}: order placed`, d:`${st.n} · ${tl(tot)}`, go:'track/' + o.id, read:false}); save(); CO = {}; location.hash = 'track/' + o.id; }); };
 
 /* tracking */
 R.track = id => { const o = S.orders.find(x => x.id === id); if (!o) return bar('Order') + '<p class="empty">This order is no longer available.</p>';
@@ -369,7 +369,7 @@ const courierChat = (name, presets) => { const msgs = [['them', presets[0]]];
     $('cSend').onclick = () => send($('cMsg').value.trim()); sheet.querySelectorAll('[data-qr]').forEach(b => b.onclick = () => send(b.dataset.qr)); };
   paint(); };
 /* swipe food — benchmarks: Uber Eats, DoorDash, Yemeksepeti, Getir Yemek */
-SVC.food = {name:'Food', home:'food', prefix:'F', tag:() => 'Free delivery', plusFreeOver:300, smallOrder:25, serviceFee:0.02, tips:[0, 20, 40, 60], payAtDoor:true,
+SVC.food = {name:'Food', home:'food', prefix:'F', tag:() => tagOf('food'), plusFreeOver:300, smallOrder:25, serviceFee:0.02, tips:[0, 20, 40, 60], payAtDoor:true,
   modes:[['delivery', 'Delivery'], ['pickup', 'Pickup']], dropoff:true, notePh:'For example: no onions, sauce on the side',
   stages:[['Order sent', 'Waiting for the restaurant to accept'], ['Preparing', 'The restaurant is cooking your order'], ['On the way', 'Your courier picked it up'], ['Delivered', 'Enjoy your meal']],
   doneText:o => o.mode === 'pickup' ? 'Picked up. Enjoy your meal.' : 'Delivered at ' + hm(o.at + 3 * STAGE_MS) + '.', badTags:['Cold or late', 'Missing item', 'Wrong item', 'Taste', 'Packaging', 'Portion size'],
@@ -460,7 +460,7 @@ R.whattoeat = () => { const picks = [['f52', 'You often order breakfast on Satur
   <ul>${picks.map(([id, why]) => `<li><b>${esc(ITEMS[id].n)}</b> from ${esc(STORES[ITEMS[id].store].n)}. ${why}</li>`).join('')}</ul><p class="src">Based on your orders in swipe and public ratings. Turn this off in Account › Privacy.</p></div>
   <div class="list" style="margin-top:16px">${picks.map(([id]) => { const it = ITEMS[id]; return `<button type="button" class="row" data-go="store/${it.store}"><span class="tk" aria-hidden="true">${ico(I.food)}</span><span class="main"><b>${esc(it.n)}</b><small>${esc(STORES[it.store].n)} · ${tl(it.price)}</small></span></button>`; }).join('')}</div></div>${note()}`; };
 /* swipe express — benchmarks: Getir, Getir Büyük, Instacart, Gopuff */
-SVC.express = {name:'Express', home:'store/x-swipe', prefix:'X', tag:() => '15 min', plusFreeOver:250, smallOrder:30, bag:4, replacements:true, minBar:true, tips:[0, 15, 30, 45], itemNote:false, stageMs:12000,
+SVC.express = {name:'Express', home:'store/x-swipe', prefix:'X', tag:() => tagOf('express'), plusFreeOver:250, smallOrder:30, bag:4, replacements:true, minBar:true, tips:[0, 15, 30, 45], itemNote:false, stageMs:12000,
   stages:[['Order received', 'We are picking your items'], ['Packed', 'Checked and bagged'], ['On the way', 'Your courier is on the way'], ['Delivered', 'At your door']],
   doneText:o => 'Delivered at ' + hm(o.at + 3 * 12000) + '.' + (o.extra.repl ? ' One item was replaced; see below.' : ''),
   badTags:['Missing item', 'Damaged', 'Short expiry date', 'Wrong replacement', 'Late'],
@@ -528,7 +528,7 @@ R.xlists = () => bar('My lists') + `<div class="pad">${Object.entries(S.lists).m
 after.xlists = () => { $('nlGo').addEventListener('click', () => { const v = $('nl').value.trim(); if (!v) return showErr('nl', 'Enter a name.'); if (S.lists[v]) return showErr('nl', 'You already have a list with that name.'); S.lists[v] = []; save(); rerender(); }); };
 on('xlistadd', n => { const map = {milk:'x10', bread:'x20', eggs:'x11', bananas:'x1'}; let k = 0; S.lists[n].forEach(w => { if (map[w]) { addLine(map[w], 1); k++; } }); say(k ? pl(k, 'item') + ' added' : 'Nothing to add yet'); if (k) go('cart/x-swipe'); });
 /* swipe market — benchmarks: Trendyol, Hepsiburada, Amazon */
-SVC.market = {name:'Market', home:'mhome', prefix:'M', tag:() => '32 sellers', plusFreeOver:0, timing:false, itemNote:false, stageMs:25000, rateStore:'The product and seller', rateCourier:false,
+SVC.market = {name:'Market', home:'mhome', prefix:'M', tag:() => tagOf('market'), plusFreeOver:0, timing:false, itemNote:false, stageMs:25000, rateStore:'The product and seller', rateCourier:false,
   stages:[['Order confirmed', 'The seller has your order'], ['Preparing', 'The seller is packing it'], ['Shipped', 'With the cargo company · tracking 7281 4402 19'], ['Out for delivery', 'Arrives today by 19:00'], ['Delivered', 'Delivered to your door']],
   doneText:o => 'Delivered. You can return it free until ' + dayLabel(15) + '.',
   helpKinds:[['damaged', 'Arrived damaged'], ['wrong', 'Wrong product or size'], ['missing', 'Missing item'], ['late', 'Not arrived'], ['other', 'Something else']],
@@ -541,7 +541,7 @@ SVC.market = {name:'Market', home:'mhome', prefix:'M', tag:() => '32 sellers', p
 const mDelivery = () => 'Arrives ' + dayLabel(2) + ' to ' + ADDR().label;
 const SELLERS = {nw:{n:'Northwind Audio', r:9.6, f:'12.4k'}, ka:{n:'Kadıköy Textile', r:9.2, f:'3.1k'}, ev:{n:'Evim Home', r:8.9, f:'8.8k'}, sp:{n:'Peak Sports', r:9.4, f:'5.2k'}, bk:{n:'Kitapçı', r:9.8, f:'21k'}};
 const MP = (id, cat, n, price, sel, x={}) => ({id, sec:cat, n, price, seller:sel, ...x});
-addStore({id:'m-market', svc:'market', n:'swipe market', mono:'sm', cuisine:'Marketplace', area:'32 sellers', rating:4.6, reviews:51000, eta:[1440, 2880], fee:0, items:[
+addStore({id:'m-market', svc:'market', n:'swipe market', mono:'sm', cuisine:'Marketplace', area:'5 sellers', rating:4.6, reviews:51000, eta:[1440, 2880], fee:0, items:[
   MP('m1', 'Electronics', 'Wireless earbuds Pro 2', 1899, 'nw', {was:2399, r:4.6, rc:3812, other:[['ev', 1949], ['sp', 2049]], opts:[{n:'Colour', req:1, c:[['Black', 0], ['White', 0], ['Sand', 0]]}], spec:[['Battery', 'Up to 30 hours with case'], ['Noise cancelling', 'Yes'], ['Warranty', '2 years, Türkiye distributor']], hist:[2399, 2399, 2199, 2299, 1999, 1899]}),
   MP('m2', 'Electronics', 'Phone charger 30 W', 449, 'nw', {r:4.7, rc:1204, spec:[['Ports', 'USB-C'], ['Warranty', '2 years']]}),
   MP('m3', 'Fashion', 'Cotton crew-neck t-shirt', 299, 'ka', {was:399, r:4.4, rc:9870, opts:[{n:'Size', req:1, c:[['XS', 0], ['S', 0], ['M', 0], ['L', 0], ['XL', 0]]}, {n:'Colour', req:1, c:[['Ecru', 0], ['Navy', 0], ['Black', 0]]}], spec:[['Material', '100% organic cotton'], ['Fit', 'Regular'], ['Model wears', 'M, height 1.82 m']], fit:'Fits true to size (78% of reviews)'}),
@@ -627,7 +627,7 @@ after.mreturn = id => { document.querySelectorAll('[data-ret]').forEach(c => c.a
     const o = S.orders.find(x => x.id === id); o.ret = {how:RET.how, code:'IAD-' + id.slice(-4)}; save();
     openSheet(`<h2 id="sheetT">Return created</h2><p class="body">${RET.how === 'pickup' ? 'A courier comes tomorrow between 09:00 and 18:00. Pack the item; no label needed.' : 'Show this code at the cargo point:'}</p>${RET.how === 'drop' ? `<p class="big" style="margin:8px 0">${o.ret.code}</p>` : ''}<button type="button" class="btn primary full" data-go="track/${id}" style="margin-top:12px">Done</button>`); RET = {}; }); };
 /* swipe water — benchmarks: GetirSu, BiSU, İsteGelsin water */
-SVC.water = {name:'Water', home:'water', prefix:'W', tag:() => 'Same day', plusFreeOver:0, payAtDoor:true, itemNote:false, stageMs:15000, tips:[0, 10, 20],
+SVC.water = {name:'Water', home:'water', prefix:'W', tag:() => tagOf('water'), plusFreeOver:0, payAtDoor:true, itemNote:false, stageMs:15000, tips:[0, 10, 20],
   stages:[['Order sent', 'The dealer is confirming'], ['On the way', 'Your water is on the way'], ['Delivered', 'Delivered and empties collected']],
   doneText:o => 'Delivered. ' + (o.extra.empties ? pl(o.extra.empties, 'empty bottle') + ' taken back.' : ''),
   slots:st => [0, 1].flatMap(d => [[10, 12], [12, 15], [15, 18], [18, 21]].map(([a, b]) => [d + '-' + a, `${a}:00–${b}:00`, d ? 'Tomorrow' : 'Today', !d && a <= +hm(NOW()).slice(0, 2)])),
@@ -677,7 +677,7 @@ on('wsave', () => { S.waterSub = {...WSUB}; save(); WSUB = null; say('Subscripti
 on('wcancel', () => { openSheet(`<h2 id="sheetT">Cancel your subscription?</h2><p class="body">No more automatic deliveries. Your empties stay with you; return them with any order.</p><div style="display:grid;gap:8px;margin-top:12px"><button type="button" class="btn primary" data-wcyes>Cancel subscription</button><button type="button" class="btn secondary" data-close>Keep it</button></div>`); });
 on('wcyes', () => { S.waterSub = null; WSUB = null; save(); closeSheet(); say('Subscription cancelled'); go('water'); });
 /* swipe flowers — benchmarks: Çiçeksepeti, Bloom & Wild, Interflora */
-SVC.flowers = {name:'Flowers', home:'flowers', prefix:'C', tag:() => 'Today', plusFreeOver:0, itemNote:false, stageMs:20000, toLabel:'Send to', placeLabel:'Pay and send',
+SVC.flowers = {name:'Flowers', home:'flowers', prefix:'C', tag:() => tagOf('flowers'), plusFreeOver:0, itemNote:false, stageMs:20000, toLabel:'Send to', placeLabel:'Pay and send',
   stages:[['Order received', 'The florist has your order'], ['Being arranged', 'Your bouquet is being made'], ['On the way', 'With the courier'], ['Delivered', 'Delivered to the recipient']],
   doneText:o => `Delivered to ${esc(o.extra.to || 'the recipient')}. We sent you the photo the courier took.`,
   slots:st => [0, 1, 2].flatMap(d => [[10, 14], [14, 18], [18, 21]].map(([a, b]) => [d + '-' + a, `${a}:00–${b}:00`, dayLabel(d), (!d && a + 1 <= +hm(NOW()).slice(0, 2)) || (!d && +hm(NOW()).slice(0, 2) >= 17)])),
@@ -737,7 +737,7 @@ const routeKm = () => pathKm(S.ride.from, S.ride.stops, S.ride.to);
 /* The server prices every ride with the same formula and refuses a different price, so this is only the quote. */
 const fareFor = (mult, from, stops, to) => { const d = pathKm(from, stops, to), t = d * 3.2 + 6; return Math.round((45 + d * 24 + t * 3.5 + stops.length * 25) * mult / 5) * 5; };
 const fare = r => fareFor(r.mult, S.ride.from, S.ride.stops, S.ride.to);
-SVC.ride = {name:'Ride', home:'ride', prefix:'R', tag:() => 'From ₺95', rateStore:'The driver', rateCourier:false, stageMs:15000,
+SVC.ride = {name:'Ride', home:'ride', prefix:'R', tag:() => API.tag('ride', {ride:{minFare:Math.min(...RIDES.map(r => fareFor(r.mult, 'Home', [], 'Home')))}}), rateStore:'The driver', rateCourier:false, stageMs:15000,
   stages:[['Driver on the way', ''], ['Driver arrived', ''], ['On your trip', ''], ['Arrived', '']],
   doneText:o => 'Arrived at ' + esc(o.extra.to) + '.', badTags:['Unsafe driving', 'Route', 'Car cleanliness', 'Rude', 'Late pick-up'],
   helpKinds:[['lost', 'I lost an item'], ['fare', 'Fare is wrong'], ['safety', 'Safety concern'], ['route', 'Driver took a bad route'], ['other', 'Something else']],
