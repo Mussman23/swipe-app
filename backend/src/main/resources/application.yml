@@ -16,6 +16,9 @@ spring:
 
 server:
   port: ${PORT:8080}
+  address: ${SERVER_ADDRESS:0.0.0.0}
+  # Behind a proxy on the same machine: use the real client address for the per-IP limits.
+  forward-headers-strategy: native
   compression.enabled: true
   error.include-message: always
 
