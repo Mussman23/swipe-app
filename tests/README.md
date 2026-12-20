@@ -66,3 +66,13 @@ done
 The suites run unchanged against the served app (`http://localhost:8080/services/` and so on) with four small edits: SV12, SV14, INV13 and INV21 read local state right after a click; now that the click waits for the server, they first wait for the next screen or the toast. Start the app with `SPRING_PROFILES_ACTIVE=dev` so tests that set balances in local state (FIN3) also move the ledger.
 
 Last run: 45/45 flow tests (twice), standards suite on 38 screens (home, account, 9 services, 16 finance, 10 invest): all applicable tests pass.
+
+## Separate apps (20 Dec 2026)
+
+`tests/flow-crypto.spec.ts` (CRY1–CRY7) walks SwipeCrypto at `/crypto/`: own home, launch icon, coin chooser, links between the two investing apps, convert, send, receive. Target: `CRYPTO_URL`. INV20–INV22 moved there.
+
+Run against the built pages with the API client offline, in Edge (`PW_CHANNEL=msedge`), not against the backend:
+
+- Flow tests: 50 of 50 passed.
+- Standards suite on 12 screens: 318 passed, 1 failed, the rest skip for missing patterns. Failing: P4 on the swipe home, where the first `data-msg` control (the bell) opens another page; it failed before this change too.
+- Launch screen held open (`SWIPE_KEEP_SPLASH=1`): all 27 applicable tests passed.
