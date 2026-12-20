@@ -17,6 +17,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -100,19 +106,28 @@ public class SampleAccounts implements ApplicationRunner {
   int make(Path file) throws java.io.IOException {
     load();
     if (!Files.exists(file)) Files.writeString(file, "\uFEFFname,email,password,verified,swipe_plus,balance_try,orders\n");
-    int made = 0;
+    // The database may be far away: a few people at a time, each with a connection of its own.
+    List<Callable<Void>> jobs = new ArrayList<>();
+    AtomicInteger made = new AtomicInteger();
     for (int i = 0; i < PEOPLE.length; i++) {
       String email = email(PEOPLE[i][0]);
       if (db.sql("select count(*) from users where email = ?").param(email).query(Long.class).single() > 0) continue;
       String password = password();
       int n = i;
-      // One transaction per person: either the whole account exists or none of it.
-      String row = tx.execute(s -> new SamplePerson(this, n, email, password).make());
-      Files.writeString(file, row + "\n", StandardOpenOption.APPEND);
-      made++;
-      System.out.println("seed: " + made + " made, " + email);
+      jobs.add(() -> {
+        // One transaction per person: either the whole account exists or none of it.
+        String row = tx.execute(s -> new SamplePerson(this, n, email, password).make());
+        synchronized (this) { Files.writeString(file, row + "\n", StandardOpenOption.APPEND); }
+        System.out.println("seed: " + made.incrementAndGet() + " made, " + email);
+        return null;
+      });
     }
-    return made;
+    try (ExecutorService workers = Executors.newFixedThreadPool(5)) {
+      for (Future<Void> f : workers.invokeAll(jobs)) f.get();
+    } catch (InterruptedException | ExecutionException e) {
+      throw new IllegalStateException("Stopped after " + made + " accounts. Run again to add the rest.", e);
+    }
+    return made.get();
   }
 
   private void load() {

@@ -113,10 +113,11 @@ final class SamplePerson {
   /** now() stays the same inside a transaction, so the rows still carrying it are the ones this event just wrote. */
   private void date(Instant at) {
     Timestamp t = Timestamp.from(at);
-    s.db.sql("update ledger_entries set created_at = ? where created_at = now() and account_id in (select id from accounts where user_id = ?)").params(t, id).update();
-    s.db.sql("update transfers set created_at = ? where created_at = now() and user_id = ?").params(t, id).update();
-    s.db.sql("update fx_trades set created_at = ? where created_at = now() and user_id = ?").params(t, id).update();
-    s.db.sql("update bills set paid_at = ? where paid_at = now() and user_id = ?").params(t, id).update();
+    s.db.sql("""
+        with l as (update ledger_entries set created_at = :at where created_at = now() and account_id in (select id from accounts where user_id = :id)),
+          t as (update transfers set created_at = :at where created_at = now() and user_id = :id),
+          f as (update fx_trades set created_at = :at where created_at = now() and user_id = :id)
+        update bills set paid_at = :at where paid_at = now() and user_id = :id""").param("at", t).param("id", id).update();
   }
 
   // ── small helpers ──
