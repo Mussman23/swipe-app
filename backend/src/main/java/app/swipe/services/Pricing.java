@@ -25,7 +25,7 @@ public class Pricing {
   }
 
   public record Quote(List<PricedLine> lines, BigDecimal sub, BigDecimal delivery, BigDecimal small, BigDecimal service,
-                      BigDecimal bag, BigDecimal tip, BigDecimal promo, BigDecimal total) {
+                      BigDecimal bag, BigDecimal tip, BigDecimal promo, BigDecimal discount, BigDecimal total) {
     public BigDecimal fees() { return small.add(service).add(bag); }
   }
 
@@ -62,8 +62,17 @@ public class Pricing {
     BigDecimal t = tip == null ? BigDecimal.ZERO : tip;
     if (t.signum() != 0 && cfg.tips().stream().noneMatch(x -> x.compareTo(t) == 0)) throw ApiException.invalid("tip", "Choose one of the tip amounts.");
     BigDecimal promo = promoValue == null ? BigDecimal.ZERO : promoValue.min(sub.multiply(new BigDecimal("0.5")));
-    BigDecimal total = sub.add(del).add(small).add(service).add(bag).add(t).subtract(promo);
-    return new Quote(priced, sub, del, small, service, bag, t, promo, Money.r2(total));
+    BigDecimal discount = storeOffer(st, sub);
+    // One discount per order, the bigger one. A code that loses is not used up.
+    if (discount.compareTo(promo) >= 0) promo = BigDecimal.ZERO; else discount = BigDecimal.ZERO;
+    BigDecimal total = sub.add(del).add(small).add(service).add(bag).add(t).subtract(promo).subtract(discount);
+    return new Quote(priced, sub, del, small, service, bag, t, promo, discount, Money.r2(total));
+  }
+
+  /** The store's own offer: a percentage off the items (not off fees or the tip) once they reach its minimum. */
+  static BigDecimal storeOffer(Catalog.Store st, BigDecimal sub) {
+    if (st.offerPct() == null || (st.offerMin() != null && sub.compareTo(st.offerMin()) < 0)) return BigDecimal.ZERO;
+    return sub.multiply(st.offerPct()).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
   }
 
   /** Base price plus each chosen option; checks choice names and group limits (required choices are checked in the item sheet). */

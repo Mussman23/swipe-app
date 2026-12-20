@@ -14,7 +14,7 @@ const courierCard = (n, v, r) => `<div class="card" style="margin-bottom:12px"><
   <button class="ic" type="button" id="chatC" aria-haspopup="dialog" aria-label="Message ${n}">${ico(I.chat)}</button><button class="ic" type="button" data-msg="Calling ${n} through a hidden number" aria-label="Call ${n}">${ico(I.phone)}</button></div></div>`;
 let GROUP = null;
 
-addStore({id:'b-burger', svc:'food', n:'Burger Yard', mono:'BY', cuisine:'Burgers', area:'Moda', addr:'Moda Caddesi 12, Kadıköy', rating:4.7, reviews:2841, eta:[20, 30], fee:29, min:200, price:2, diet:['halal'], offer:'20% off orders over ₺500', pickup:false, hours:'11:00–01:00', items:[
+addStore({id:'b-burger', svc:'food', n:'Burger Yard', mono:'BY', cuisine:'Burgers', area:'Moda', addr:'Moda Caddesi 12, Kadıköy', rating:4.7, reviews:2841, eta:[20, 30], fee:29, min:200, price:2, diet:['halal'], offer:'20% off orders over ₺500', deal:{pct:20, min:500}, pickup:false, hours:'11:00–01:00', items:[
   {id:'f1', sec:'Popular', n:'Smash burger', d:'Two smashed beef patties, cheddar, pickles, house sauce', price:385, pop:1, rate:96, opts:[{n:'Side', req:1, c:[['No side', 0], ['Fries', 65], ['Sweet potato fries', 85]]}, {n:'Extras', max:3, c:[['Extra patty', 110], ['Bacon (beef)', 60], ['Jalapeños', 20]]}]},
   {id:'f2', sec:'Popular', n:'Chicken burger', d:'Crispy chicken thigh, slaw, honey mustard', price:345, rate:92, opts:[{n:'Side', req:1, c:[['No side', 0], ['Fries', 65]]}]},
   {id:'f3', sec:'Burgers', n:'Mushroom swiss', d:'Beef patty, sautéed mushrooms, swiss cheese', price:410, rate:90},

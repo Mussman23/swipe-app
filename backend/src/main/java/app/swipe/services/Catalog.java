@@ -24,7 +24,8 @@ public class Catalog {
                        BigDecimal serviceFee, BigDecimal bag, BigDecimal perSellerMin, BigDecimal perSellerFee,
                        List<BigDecimal> tips, boolean payAtDoor, int stageMs, int stages) {}
 
-  public record Store(String id, String svc, String name, BigDecimal fee, BigDecimal min, boolean pickup, String closed) {}
+  public record Store(String id, String svc, String name, BigDecimal fee, BigDecimal min, boolean pickup, String closed,
+                      BigDecimal offerPct, BigDecimal offerMin) {}
 
   public record Item(String id, String storeId, String name, BigDecimal price, String seller, Integer maxQty, boolean soldOut, JsonNode opts) {}
 
@@ -39,9 +40,9 @@ public class Catalog {
   }
 
   public Store store(String id) {
-    return db.sql("select id, svc, name, fee, min, pickup, closed from stores where id = ?").param(id)
+    return db.sql("select id, svc, name, fee, min, pickup, closed, offer_pct, offer_min from stores where id = ?").param(id)
         .query((rs, i) -> new Store(rs.getString(1), rs.getString(2), rs.getString(3), rs.getBigDecimal(4),
-            rs.getBigDecimal(5), rs.getBoolean(6), rs.getString(7))).optional()
+            rs.getBigDecimal(5), rs.getBoolean(6), rs.getString(7), rs.getBigDecimal(8), rs.getBigDecimal(9))).optional()
         .orElseThrow(() -> ApiException.notFound("Store " + id));
   }
 

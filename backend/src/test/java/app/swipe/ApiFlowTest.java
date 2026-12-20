@@ -94,6 +94,30 @@ class ApiFlowTest {
   }
 
   @Test
+  void storeOfferBeatsTheCodeAndRefundsWhatWasPaid() throws Exception {
+    var two = java.util.List.of(java.util.Map.of("k", "a", "item", "f1", "q", 1, "opts", java.util.Map.of("Side", "No side")), java.util.Map.of("k", "b", "item", "f4", "q", 1));
+    var o = new java.util.HashMap<String, Object>(java.util.Map.of("id", "F-000501", "store", "b-burger", "mode", "delivery", "tip", 0, "pay", "balance",
+        "promoCode", "SWIPE50", "lines", two));
+    // 385 + 395 + 29 delivery + 15.60 service − 156 store offer (20% of 780); SWIPE50 would take only 50
+    o.put("total", 774.60);
+    assertEquals(409, call("POST", "/api/services/orders", o).status());
+    o.put("total", 668.60);
+    Res ok = call("POST", "/api/services/orders", o);
+    assertEquals(200, ok.status(), ok.body().toString());
+    assertEquals(156, ok.body().path("discount").asDouble(), 0.001);
+    assertEquals(0, ok.body().path("promo").asDouble(), 0.001);
+    assertEquals(12480.50 - 668.60, mainTry(ok), 0.001);
+    Res r = call("POST", "/api/services/orders/F-000501/refund", java.util.Map.of("kind", "missing", "lines", java.util.List.of("a")));
+    assertEquals(308, r.body().path("refunded").asDouble(), 0.001);
+    // the code was not used up, and below ₺500 it is the one that counts
+    o.put("id", "F-000502"); o.put("lines", java.util.List.of(two.get(0))); o.put("total", 371.70);
+    Res small = call("POST", "/api/services/orders", o);
+    assertEquals(200, small.status(), small.body().toString());
+    assertEquals(50, small.body().path("promo").asDouble(), 0.001);
+    assertEquals(0, small.body().path("discount").asDouble(), 0.001);
+  }
+
+  @Test
   void transferRulesAreEnforced() throws Exception {
     Res unverified = call("POST", "/api/finance/transfers", java.util.Map.of("toName", "Ayşe Demir", "iban", "TR330006100519786457841326", "amount", 5));
     assertEquals(403, unverified.status());

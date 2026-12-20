@@ -68,9 +68,9 @@ public class ServiceOrders {
     }
     String pay = payMethod(p.pay(), cfg.payAtDoor());
     db.sql("""
-        insert into service_orders (user_id, id, svc, store_id, title, mode, pay, subtotal, delivery, fees, tip, promo, total, scheduled, stage_ms, extra)
-        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)""")
-        .params(user, p.id(), st.svc(), st.id(), st.name(), mode, pay, q.sub(), q.delivery(), q.fees(), q.tip(), q.promo(), q.total(),
+        insert into service_orders (user_id, id, svc, store_id, title, mode, pay, subtotal, delivery, fees, tip, promo, discount, total, scheduled, stage_ms, extra)
+        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)""")
+        .params(user, p.id(), st.svc(), st.id(), st.name(), mode, pay, q.sub(), q.delivery(), q.fees(), q.tip(), q.promo(), q.discount(), q.total(),
             p.sched(), cfg.stageMs(), json.writeValueAsString(p.extra() == null ? Map.of() : p.extra())).update();
     int n = 0;
     for (Pricing.PricedLine l : q.lines()) {
@@ -83,7 +83,7 @@ public class ServiceOrders {
           "service_order", p.id(), "pay", NO_BALANCE);
     }
     return Map.of("id", p.id(), "total", q.total(), "sub", q.sub(), "delivery", q.delivery(), "fees", q.fees(), "promo", q.promo(),
-        "balances", ledger.balances(user));
+        "discount", q.discount(), "balances", ledger.balances(user));
   }
 
   @Transactional
@@ -114,12 +114,12 @@ public class ServiceOrders {
     return Map.of("id", r.id(), "total", fare, "balances", ledger.balances(user));
   }
 
-  /** Same formula as fare() in ride.js: base + distance + time + stops, times the ride type, rounded to ₺5. */
   /** The cheapest ride there is: the shortest priced distance in the cheapest ride type. */
   static BigDecimal minRideFare() {
     return rideFare(Places.km("Home", "Home"), 0, java.util.Collections.min(RIDE_MULT.values()), false);
   }
 
+  /** Same formula as fare() in ride.js: base + distance + time + stops, times the ride type, rounded to ₺5. */
   static BigDecimal rideFare(double km, int stops, double mult, boolean surge) {
     double t = km * 3.2 + 6;
     double base = 45 + km * 24 + t * 3.5 + stops * 25;
@@ -157,15 +157,16 @@ public class ServiceOrders {
       amt = first == 1 ? o.delivery.min(o.total) : BigDecimal.ZERO;
     } else if (Set.of("missing", "wrong", "quality", "damaged").contains(kind)) {
       if (lineKeys == null || lineKeys.isEmpty()) throw ApiException.invalid("help", "Choose at least one item.");
-      amt = BigDecimal.ZERO;
+      BigDecimal lines = BigDecimal.ZERO;
       for (String k : lineKeys) {
         var row = db.sql("select unit_price * qty, refunded from service_order_lines where user_id = ? and order_id = ? and line_key = ? for update")
             .params(user, id, k).query((rs, i) -> new Object[] {rs.getBigDecimal(1), rs.getBoolean(2)}).optional()
             .orElseThrow(() -> ApiException.invalid("help", "That item is not in this order."));
         if ((boolean) row[1]) continue;
-        amt = amt.add((BigDecimal) row[0]);
+        lines = lines.add((BigDecimal) row[0]);
         db.sql("update service_order_lines set refunded = true where user_id = ? and order_id = ? and line_key = ?").params(user, id, k).update();
       }
+      amt = paidFor(lines, o.sub, o.discount);
     } else {
       amt = BigDecimal.ZERO;
     }
@@ -212,6 +213,12 @@ public class ServiceOrders {
     return Map.of("charged", extra, "fare", fare, "balances", ledger.balances(user));
   }
 
+  /** What the customer really paid for these items: their price less their share of the store offer. */
+  static BigDecimal paidFor(BigDecimal lines, BigDecimal sub, BigDecimal discount) {
+    if (discount.signum() == 0 || sub.signum() == 0) return lines;
+    return Money.r2(lines.subtract(discount.multiply(lines).divide(sub, 6, java.math.RoundingMode.HALF_UP)));
+  }
+
   static String rideName(String type) {
     return switch (type) { case "comfort" -> "Comfort"; case "xl" -> "XL"; case "taxi" -> "Taxi"; case "wait" -> "Wait and save"; case "assist" -> "Assist"; default -> "Ride"; };
   }
@@ -224,13 +231,14 @@ public class ServiceOrders {
   }
 
   private record Order(String svc, String title, String pay, String status, BigDecimal total, BigDecimal delivery,
-                       BigDecimal tip, BigDecimal refunded, String sched, long stageMs, Instant placedAt) {}
+                       BigDecimal tip, BigDecimal refunded, String sched, long stageMs, Instant placedAt,
+                       BigDecimal sub, BigDecimal discount) {}
 
   private Order order(UUID user, String id) {
-    return db.sql("select svc, title, pay, status, total, delivery, tip, refunded, scheduled, stage_ms, placed_at from service_orders where user_id = ? and id = ? for update")
+    return db.sql("select svc, title, pay, status, total, delivery, tip, refunded, scheduled, stage_ms, placed_at, subtotal, discount from service_orders where user_id = ? and id = ? for update")
         .params(user, id).query((rs, i) -> new Order(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
             rs.getBigDecimal(5), rs.getBigDecimal(6), rs.getBigDecimal(7), rs.getBigDecimal(8), rs.getString(9), rs.getLong(10),
-            rs.getTimestamp(11).toInstant())).optional().orElseThrow(() -> ApiException.notFound("Order " + id));
+            rs.getTimestamp(11).toInstant(), rs.getBigDecimal(12), rs.getBigDecimal(13))).optional().orElseThrow(() -> ApiException.notFound("Order " + id));
   }
 
   private void checkId(UUID user, String id, String prefix) {

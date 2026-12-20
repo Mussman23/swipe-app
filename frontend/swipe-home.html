@@ -263,6 +263,7 @@ const off=i=>Math.round((1-i.price/i.was)*100),svcOf=i=>(cat.stores.find(s=>s.id
 const deals=cat.items.filter(i=>i.was>i.price&&i.soldOut!==true&&!i.out).sort((a,b)=>off(b)-off(a));
 const L=[];
 if(!orders().some(o=>o.svc==='food'&&o.promo))L.push({e:'Food',h:'₺50 off with code SWIPE50',p:'Once, up to half of your basket',go:'See restaurants',pic:'f1',to:SV+'food'});
+for(const s of cat.stores)if(s.deal&&!s.closed)L.push({e:'Food',h:s.deal.pct+'% off at '+s.n,p:'When your items come to '+money(s.deal.min)+' or more',go:'See menu',pic:s.id,to:SV+'store/'+s.id});
 for(const k of ['market','express']){const i=deals.find(x=>svcOf(x)===k);if(i)L.push({e:k[0].toUpperCase()+k.slice(1),h:i.n+', '+off(i)+'% off',p:money(i.price)+', was '+money(i.was),go:'See offer',pic:i.id,to:SV+(k==='market'?'product/'+i.id:'store/'+i.store)})}
 const f=cat.stores.find(s=>s.svc==='food'&&s.fee===0&&!s.closed);if(f)L.push({e:'Food',h:'Free delivery from '+f.n,p:f.eta[0]+'–'+f.eta[1]+' min',go:'See menu',pic:f.id,to:SV+'store/'+f.id});
 if(JSON.stringify(L)===JSON.stringify(SLIDES))return;SLIDES=L;idx=0;$('offers').hidden=!L.length;
