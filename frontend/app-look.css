@@ -1,0 +1,26 @@
+
+/* each app's own look: icon, header and launch screen (shared by every app page) */
+.appicon{display:block;width:40px;height:40px;border-radius:10px;flex:none}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand .nm{display:block;font:600 13px var(--font-body);letter-spacing:-.01em;color:var(--mute)}
+.splash{display:none;position:fixed;inset:0;z-index:100;background:#ffffff;color:#111111;place-content:center;justify-items:center;gap:16px;font:600 22px var(--font-display);letter-spacing:-.03em;transition:opacity .2s}
+.splash svg{display:block;width:96px;height:96px;animation:splash .35s ease-out}
+.splash.on{display:grid;visibility:visible}
+.splash.out{opacity:0;pointer-events:none}
+@keyframes splash{from{opacity:.4;transform:scale(.86)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.splash,.splash svg{animation:none;transition:none}}
+/* SwipeCrypto: black header and portfolio. The dark theme's own tokens are used on the black panel. */
+html[data-app=crypto] #view.tabs>.top,.hero{background:#111111;color:#f2f2f0;--bg:#111111;--ink:#f2f2f0;--mute:#b8b8b8;--tile:#1d1d1c;--tile2:#333333;--line:#333333;--alert:#ff7a6e;--positive:#5cc995}
+html[data-app=crypto] #view.tabs>.top{padding-bottom:12px}
+.hero{padding:4px 0 20px}
+.hero .tiles{grid-template-columns:repeat(5,minmax(0,1fr));padding:0 20px;margin-top:12px}
+.hero .qa{color:var(--ink)}
+.hero .qa.hi .bx{background:#e2f26b;color:#111111}
+.hero .eye,.hero .ic{color:var(--ink)}
+html[data-app=crypto] .row .tk{border-radius:99px}
+/* SwipeFinance: citron header with the balance on it */
+html[data-app=finance] #view.tabs>.top,.band{background:#e2f26b;color:#111111;--bg:#ffffff;--ink:#111111;--mute:#3d3d2a;--line:#ffffff}
+html[data-app=finance] #view.tabs>.top{padding-bottom:12px}
+html[data-app=finance] #view.tabs>.top .bell em{border-color:#e2f26b}
+.band{padding:0 0 20px}
+html[data-app] .band .chip[aria-pressed=true] small{color:#b8b8b8}

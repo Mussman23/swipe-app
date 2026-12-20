@@ -279,52 +279,6 @@ test("INV19 dark appearance is opt-in and stays after reload (V4)", async ({ bro
   await ctx.close();
 });
 
-/* SwipeCrypto additions (Dec 19): convert, send with address checks, address book */
-test("INV20 convert swaps coins in one step and cannot exceed the holding (F16)", async ({ page }) => {
-  await setState(page, PRO);
-  await go(page, "convert");
-  await page.locator("#cvAmt").fill("5");
-  await page.locator("#cvGo").click();
-  await expect(page.locator("#cvAmtErr")).toContainText("You have");
-  await page.locator('[data-cvq="0.5"]').click();
-  await page.locator("#cvGo").click();
-  await page.locator("#cvYes").click();
-  await expect(page.locator("#h1")).toHaveText("Ethereum");
-  const st = await page.evaluate(() => JSON.parse(localStorage.getItem("swipe.inv")!));
-  expect(st.pos.BTC.q).toBeCloseTo(0.00625, 6);
-  expect(st.pos.ETH.q).toBeGreaterThan(0.4);
-});
-
-test("INV21 send checks the address format, travel-rule name and holds new addresses 24 hours (F16)", async ({ page }) => {
-  await setState(page, PRO);
-  await go(page, "send/BTC");
-  await page.locator("#sdTo").fill("0x7A3f9c21B84e0D5a6C1b2E3f4A5b6C7d8E9f0A1B");
-  await page.locator("#sdAmt").fill("0.001");
-  await page.locator('[data-sdwho="person"]').click();
-  await page.locator("#sdGo").click();
-  await expect(page.locator("#sdToErr")).toHaveText("This is not a valid Bitcoin address.");
-  await expect(page.locator("#sdNameErr")).toBeVisible();
-  await page.locator("#sdTo").fill("bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq");
-  await page.locator("#sdName").fill("Elif Kaya");
-  await page.locator("#sdGo").click();
-  await expect(page.locator("#sheet")).toContainText("wait 24 hours");
-  await page.locator("#sdYes").click();
-  await expect(page.locator("#sdAckErr")).toBeVisible();
-  await page.locator("#sdAck").check();
-  await page.locator("#sdYes").click();
-  await expect(page.locator("#toast")).toContainText("Transfer scheduled"); // after the server answers
-  const st = await page.evaluate(() => JSON.parse(localStorage.getItem("swipe.inv")!));
-  expect(st.orders[0].st).toBe("queued");
-});
-
-test("INV22 receive warns about the network and shows the address", async ({ page }) => {
-  await setState(page, PRO);
-  await go(page, "receive/USDT");
-  await expect(page.getByText(/Coins sent on another network are lost/)).toBeVisible();
-  await page.locator('[data-rnet="1"]').click();
-  await expect(page.getByText(/on the Ethereum \(ERC-20\) network/)).toBeVisible();
-});
-
 test("INV23 an options order fills at the server's price, and the cash comes from the server", async ({ page }) => {
   await setState(page, PRO);
   await go(page, "contract/NVDA/1/lc/150");

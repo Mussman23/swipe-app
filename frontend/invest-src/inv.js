@@ -1,4 +1,6 @@
 {
+/* One script, two apps: SwipeInvest at /invest/ and SwipeCrypto at /crypto/. They share the account and its state; each shows only its own assets. */
+const CX = location.pathname.startsWith('/crypto'), APP = CX ? 'crypto' : 'invest', APPN = CX ? 'SwipeCrypto' : 'SwipeInvest';
 /* ───────── helpers ───────── */
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -15,6 +17,7 @@ const I = {
   check:'<path d="M5 12l5 5 9-10"/>', desk:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/>', gauge:'<path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/>',
   card:'<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/>', lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', round:'<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>'
 };
+I.grid = '<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>';
 const nf = (v, dp=2) => Math.abs(v).toLocaleString('en-US', {minimumFractionDigits:dp, maximumFractionDigits:dp});
 const money = (v, c='$', dp=2) => (v < 0 ? '−' : '') + c + nf(v, dp);
 const smoney = (v, c='$') => (v < 0 ? '−' : '+') + c + nf(v);
@@ -96,7 +99,7 @@ const DEF = {
   opened:true, theme:'light', ptab:'all', actf:'all', ctype:'line', sim:{offline:false, stale:false, halt:false}
 };
 const NEWUSER = {cashUSD:0, cashTRY:8420.50, cashEUR:0, pos:{}, opts:[], futs:[], orders:[], transfers:[], alerts:[], plans:[], opened:false, risk:null, lvl:0, points:1240,
-  watchlists:{'My list':['NVDA','AAPL','THYAO','BTC']}, wl:'My list', inbox:[{id:'w1', t:'Welcome to swipe invest', d:'Open your account to start investing', go:'open', when:'Now', read:false}]};
+  watchlists:{'My list':['NVDA','AAPL','THYAO','BTC']}, wl:'My list', inbox:[{id:'w1', t:'Welcome to SwipeInvest', d:'Open your account to start investing', go:'open', when:'Now', read:false}]};
 let S;
 try { S = Object.assign(structuredClone(DEF), JSON.parse(localStorage.getItem('swipe.inv') || '{}')); } catch (e) { S = structuredClone(DEF); }
 if (S.watch) { S.watchlists['My list'] = S.watch; delete S.watch; }
@@ -104,7 +107,18 @@ if (!S.watchlists[S.wl]) S.wl = Object.keys(S.watchlists)[0];
 S.sim = Object.assign({offline:false, stale:false, halt:false}, S.sim);
 if (/demo=pro/.test(location.search)) { S.risk = S.risk || 'Balanced'; S.lvl = Math.max(S.lvl, 3); S.opened = true; }
 { const q = new URLSearchParams(location.search); (q.get('sim') || '').split(',').filter(k => k in S.sim).forEach(k => S.sim[k] = true); if (['light','dark','device'].includes(q.get('theme'))) S.theme = q.get('theme'); }
-const WL = () => S.watchlists[S.wl] || [];
+const isC = s => A[s]?.t === 'crypto';
+const POS = () => Object.entries(S.pos).filter(([k]) => isC(k) === CX);
+/* coins have their own watchlist in SwipeCrypto; older saved lists mixed them with shares */
+const tidy = () => { const c = Object.values(S.watchlists).flat().filter(isC); if (S.cwatch && !c.length) return;
+  S.cwatch = [...new Set([...(S.cwatch || []), ...c])]; for (const k of Object.keys(S.watchlists)) S.watchlists[k] = S.watchlists[k].filter(s => !isC(s)); };
+const WL = () => CX ? S.cwatch : S.watchlists[S.wl] || [];
+const wlName = () => CX ? 'Watchlist' : S.wl;
+/* which app a screen belongs to; null means both have it */
+const CX_R = ['coin', 'convert', 'send', 'receive', 'whitelist', 'stake', 'networks', 'risks', 'pick'], INV_R = ['stock', 'list', 'chain', 'contract', 'future', 'calendar', 'ipo', 'guide', 'roundups', 'margin', 'approval', 'returns', 'watchlists', 'compare'];
+const ownerOf = ([r, s]) => CX_R.includes(r) ? 'crypto' : INV_R.includes(r) ? 'invest' : ['order', 'recurring', 'alert'].includes(r) && A[s] ? (isC(s) ? 'crypto' : 'invest')
+  : r === 'orderdetail' ? (o => o ? (isC(o.s) ? 'crypto' : 'invest') : null)(S.orders.find(o => o.id === s)) : null;
+const mine = n => (/^(BTC|ETH|SOL|AVAX|USDT) transfer/.test(n.t) ? 'crypto' : ownerOf(n.go.split('/')) || 'invest') === APP;
 const save = () => { API.fix(S); try { localStorage.setItem('swipe.inv', JSON.stringify(S)); } catch (e) {} };
 /* theme: light by default; dark only when chosen (Account > Appearance) */
 const mq = matchMedia('(prefers-color-scheme: dark)');
@@ -133,19 +147,21 @@ const statusEl = m => { const s = marketStatus(m); return `<span class="status${
 
 /* ───────── portfolio maths ───────── */
 const posValueTRY = () => { let v = 0, d = 0;
-  for (const [k, p] of Object.entries(S.pos)) { const a = A[k]; const val = p.q * a.p * TRYRATE(a); v += val; d += val - val / (1 + a.ch / 100); }
+  for (const [k, p] of POS()) { const a = A[k]; const val = p.q * a.p * TRYRATE(a); v += val; d += val - val / (1 + a.ch / 100); }
+  if (CX) return {v, d};
   for (const o of S.opts) { const c = optFromKey(o.k); v += c.mid * 100 * o.q * FX.USD; }
   for (const f of S.futs) { const a = A[f.s]; v += f.m + (a.p - f.c) * a.mult * f.q * (f.side === 'long' ? 1 : -1); }
   return {v, d}; };
-const totals = () => { const p = posValueTRY(); const cash = S.cashTRY + S.cashUSD * FX.USD + S.cashEUR * FX.EUR; return {total:p.v + cash, day:p.d, invested:p.v, cash}; };
+const totals = () => { const p = posValueTRY(); const cash = cashTRYtotal(); return {total:p.v + cash, day:p.d, invested:p.v, cash}; };
 const showTotal = v => S.hide ? '•••••' : S.ccy === '₺' ? money(v, '₺') : money(v / FX.USD, '$');
 /* every amount on the portfolio shows in the chosen currency; the native price stays in small text */
 const toDisp = (v, cur) => { const tl = v * (cur === '$' ? FX.USD : cur === '€' ? FX.EUR : 1); return S.ccy === '₺' ? tl : tl / FX.USD; };
 const dmoney = (v, cur) => S.hide ? '•••' : money(toDisp(v, cur), S.ccy);
 const dsmoney = (v, cur) => S.hide ? '' : smoney(toDisp(v, cur), S.ccy);
-const cashTRYtotal = () => S.cashTRY + S.cashUSD * FX.USD + S.cashEUR * FX.EUR;
+const cashTRYtotal = () => CX ? 0 : S.cashTRY + S.cashUSD * FX.USD + S.cashEUR * FX.EUR;
 const pfSeries = r => { const n = 64; const out = new Array(n).fill(cashTRYtotal());
-  for (const [k, p] of Object.entries(S.pos)) { const a = A[k]; const ys = series(a.s, a.p, a.ch, r); for (let i = 0; i < n; i++) out[i] += ys[i] * p.q * TRYRATE(a); }
+  for (const [k, p] of POS()) { const a = A[k]; const ys = series(a.s, a.p, a.ch, r); for (let i = 0; i < n; i++) out[i] += ys[i] * p.q * TRYRATE(a); }
+  if (CX) return out;
   for (const o of S.opts) { const c = optFromKey(o.k); for (let i = 0; i < n; i++) out[i] += c.mid * 100 * o.q * FX.USD; }
   for (const f of S.futs) { const a = A[f.s]; const ys = series(a.s, a.p, a.ch, r); for (let i = 0; i < n; i++) out[i] += f.m + (ys[i] - f.c) * a.mult * f.q * (f.side === 'long' ? 1 : -1); }
   return out; };
@@ -204,8 +220,8 @@ sheet.addEventListener('keydown', e => { if (e.key !== 'Tab') return; const f = 
 
 /* ───────── building blocks ───────── */
 const bar = (title, right='') => `<div class="bar"><button class="ic" type="button" data-back aria-label="Back">${ico(I.back, 2)}</button><h1 id="h1" tabindex="-1">${title}</h1>${right}</div>`;
-const unread = () => S.inbox.filter(n => !n.read).length;
-const top = (title, right='') => `<div class="top"><div style="display:flex;align-items:center;gap:8px"><a class="ic" href="/" aria-label="Back to swipe home">${ico(I.back, 2)}</a><div><span class="logo">swipe<i aria-hidden="true"></i> invest</span><h1 id="h1" tabindex="-1">${title}</h1></div></div><div class="topr">${right}<button class="ic bell" type="button" data-go="inbox" aria-label="Notifications${unread() ? ', ' + unread() + ' unread' : ''}">${ico(I.bell)}${unread() ? '<em aria-hidden="true"></em>' : ''}</button></div></div>`;
+const unread = () => S.inbox.filter(n => !n.read && mine(n)).length;
+const top = (title, right='') => `<div class="top"><div class="brand"><img class="appicon" src="/img/apps/${APP}.svg" alt="" width="40" height="40"><div><span class="nm">${APPN}</span><h1 id="h1" tabindex="-1">${title}</h1></div></div><div class="topr">${right}<button class="ic bell" type="button" data-go="inbox" aria-label="Notifications${unread() ? ', ' + unread() + ' unread' : ''}">${ico(I.bell)}${unread() ? '<em aria-hidden="true"></em>' : ''}</button><a class="ic" href="/" aria-label="All of swipe" style="margin-right:-12px">${ico(I.grid)}</a></div></div>`;
 const LIVE = () => !S.sim.offline && navigator.onLine && !S.sim.stale;
 let lastUpd = new Date();
 const hhmmss = d => new Date(d.getTime() + 3 * 3600e3).toISOString().slice(11, 19);
@@ -213,7 +229,8 @@ const updText = () => S.sim.offline || !navigator.onLine ? 'Offline · last upda
 const updEl = () => `<span class="upd${LIVE() ? '' : ' warn'}" data-upd>${updText()}</span>`;
 const offlineBar = () => S.sim.offline || !navigator.onLine ? `<p class="offline" role="alert">You are offline. Prices may be out of date and trading is paused until you reconnect.</p>` : S.sim.stale ? `<p class="offline" role="status">Prices are delayed by 15 minutes because live data is not reaching us. Market orders are paused.</p>` : '';
 const halted = a => S.sim.halt && a.s === 'TSLA';
-const tkb = a => `<span class="tk" aria-hidden="true">${a.t === 'fund' ? ico(I.layers) : a.t === 'future' ? ico(I.gauge) : esc(a.s.slice(0, 4))}</span>`;
+const SIGN = {BTC:'₿', ETH:'Ξ', USDT:'₮'};
+const tkb = a => `<span class="tk" aria-hidden="true"${SIGN[a.s] ? ' style="font-size:17px"' : ''}>${SIGN[a.s] ? SIGN[a.s] : a.t === 'fund' ? ico(I.layers) : a.t === 'future' ? ico(I.gauge) : esc(a.s.slice(0, 4))}</span>`;
 const spark = a => { const ys = series(a.s, a.p, a.ch, '1D', 24); const mn = Math.min(...ys), mx = Math.max(...ys);
   const d = ys.map((y, i) => (i ? 'L' : 'M') + (i * 56 / 23).toFixed(1) + ' ' + (22 - (y - mn) / (mx - mn || 1) * 20).toFixed(1)).join('');
   return `<svg class="spark" viewBox="0 0 56 24" aria-hidden="true"><path d="${d}" fill="none" stroke="var(--${a.ch < 0 ? 'alert' : 'positive'})" stroke-width="1.5"/></svg>`; };
@@ -281,7 +298,7 @@ const CLS = [['us', 'US shares'], ['eu', 'Europe'], ['bist', 'Borsa Istanbul'], 
 const CLS_COL = {us:'ink', eu:'panel-line', bist:'mute', fund:'finance-mute', opt:'positive', fut:'alert', crypto:'tile2', cash:'line'};
 const classOf = a => a.t === 'crypto' ? 'crypto' : a.t === 'fund' ? 'fund' : a.m === 'US' ? 'us' : a.m === 'EU' ? 'eu' : 'bist';
 const allocation = () => { const v = Object.fromEntries(CLS.map(([k]) => [k, 0]));
-  for (const [k, p] of Object.entries(S.pos)) { const a = A[k]; v[classOf(a)] += p.q * a.p * TRYRATE(a); }
+  for (const [k, p] of POS()) { const a = A[k]; v[classOf(a)] += p.q * a.p * TRYRATE(a); }
   for (const o of S.opts) v.opt += optFromKey(o.k).mid * 100 * o.q * FX.USD;
   for (const f of S.futs) { const a = A[f.s]; v.fut += f.m + (a.p - f.c) * a.mult * f.q * (f.side === 'long' ? 1 : -1); }
   v.cash = cashTRYtotal(); const tot = Object.values(v).reduce((x, y) => x + y, 0) || 1;
@@ -294,19 +311,20 @@ const futRow = f => { const a = A[f.s]; const pl = (a.p - f.c) * a.mult * f.q * 
   return `<button type="button" class="row" data-go="future/${a.s}">${tkb(a)}<span class="main"><b>${esc(a.n)}</b><small>${f.q} ${f.side} · margin ${money(f.m, '₺')}</small></span><span class="val"><b class="${cls(pl)}">${S.hide ? '•••' : smoney(toDisp(pl, '₺'), S.ccy)}</b><small>Settles daily</small></span></button>`; };
 const cashRows = () => `<div class="list">${[['Dollar cash', S.cashUSD, '$', 'Buying power for US shares and options'], ['Lira cash', S.cashTRY, '₺', S.interest ? 'Earning about 38% a year, variable' : 'Not earning interest'], ['Euro cash', S.cashEUR, '€', 'For European shares']].map(([l, v, c, d]) => `<div class="row"><span class="tk" aria-hidden="true">${c}</span><span class="main"><b>${l}</b><small>${d}</small></span><span class="val"><b>${S.hide ? '•••' : money(v, c)}</b>${c !== S.ccy && !S.hide ? `<small>${dmoney(v, c)}</small>` : ''}</span></div>`).join('')}</div>
   <div class="dock2"><button type="button" class="btn quiet" data-go="deposit">Convert</button><button type="button" class="btn primary" data-go="deposit">Add money</button></div>`;
-const homeNew = () => top('Portfolio', `<button class="ic" type="button" data-go="search" aria-label="Search">${ico(I.search)}</button>`) + `<div class="pad"><div class="card panelcard" style="margin-top:16px"><small>Get started</small><b>Open your investment account</b><small class="d">US, European and Borsa Istanbul shares, funds, options and crypto. About 4 minutes: tax form, agreements and a short risk profile.</small><button type="button" class="btn full oncit" data-go="open" style="margin-top:14px">Open account</button></div>
+/* the way to the other app, with the risk line every crypto entry point carries */
+const cryptoLink = () => { const v = Object.entries(S.pos).filter(([k]) => isC(k)).reduce((x, [k, p]) => x + p.q * A[k].p, 0);
+  return `<div class="sh"><h2>Crypto</h2></div><div class="list"><a class="row" href="/crypto/"><img class="appicon" src="/img/apps/crypto.svg" alt="" width="40" height="40"><span class="main"><b>Open SwipeCrypto</b><small>${v ? 'Your coins, ' + dmoney(v, '$') : 'Coins have their own app'}</small></span></a></div>${riskLine(CRYPTO_RISK)}`; };
+const homeNew = () => top('Portfolio', `<button class="ic" type="button" data-go="search" aria-label="Search">${ico(I.search)}</button>`) + `<div class="pad"><div class="card panelcard" style="margin-top:16px"><small>Get started</small><b>Open your investment account</b><small class="d">US, European and Borsa Istanbul shares, funds and options. About 4 minutes: tax form, agreements and a short risk profile.</small><button type="button" class="btn full oncit" data-go="open" style="margin-top:14px">Open account</button></div>
   <div class="sh"><h2>What you can do</h2></div><div class="list">${[[I.chart, 'Shares from $1', 'Fractions of US and European shares; whole shares on Borsa Istanbul'], [I.repeat, 'Invest on a schedule', 'Weekly or monthly, from your lira or dollar cash'], [I.round, 'Round-ups', 'Invest the change from every swipe order']].map(([i, t, d]) => `<div class="row"><span class="tk" aria-hidden="true">${ico(i)}</span><span class="main"><b>${t}</b><small>${d}</small></span></div>`).join('')}</div>
-  <div class="sh"><h2>Watchlist</h2></div><div class="list">${WL().map(s => assetRow(A[s])).join('')}</div>${WL().some(s => A[s].t === 'crypto') ? riskLine(CRYPTO_RISK) : ''}</div>${note()}`;
-const PTABS = [['all', 'All'], ['stocks', 'Shares'], ['opt', 'Options'], ['fund', 'Funds'], ['crypto', 'Crypto'], ['cash', 'Cash']];
-R.home = () => { if (!S.opened) return homeNew(); const t = totals(); const pf = Object.entries(S.pos).map(([k, p]) => ({a:A[k], p}));
-  const grp = f => pf.filter(x => f(x.a)); const al = allocation(); const tab = S.ptab;
+  <div class="sh"><h2>Watchlist</h2></div><div class="list">${WL().map(s => assetRow(A[s])).join('')}</div>${cryptoLink()}</div>${note()}`;
+const PTABS = [['all', 'All'], ['stocks', 'Shares'], ['opt', 'Options'], ['fund', 'Funds'], ['cash', 'Cash']];
+R.home = () => { if (!S.opened) return homeNew(); const t = totals(); const pf = POS().map(([k, p]) => ({a:A[k], p}));
+  const grp = f => pf.filter(x => f(x.a)); const al = allocation(); const tab = S.ptab === 'crypto' ? 'all' : S.ptab;
   const sec = (title, rows, status) => rows ? `<div class="sh"><h2>${title}</h2>${status || ''}</div><div class="list">${rows}</div>` : '';
-  const crypto = grp(a => a.t === 'crypto').map(prow).join('');
   let hold = '';
   if (tab === 'all' || tab === 'stocks') hold += sec('US shares and ETFs', grp(a => a.m === 'US').map(prow).join(''), statusEl('US')) + sec('Europe', grp(a => a.m === 'EU').map(prow).join(''), statusEl('EU')) + sec('Borsa Istanbul', grp(a => a.m === 'BIST').map(prow).join(''), statusEl('BIST'));
   if (tab === 'all' || tab === 'opt') hold += sec('Options', S.opts.map(optRow).join('') || (tab === 'opt' ? '<p class="empty">No open options.</p>' : ''), `<button class="more" type="button" data-go="chain/NVDA">Trade</button>`) + sec('Futures', S.futs.map(futRow).join(''));
   if (tab === 'all' || tab === 'fund') hold += sec('Funds', grp(a => a.t === 'fund').map(prow).join('') || (tab === 'fund' ? '<p class="empty">No funds yet.</p>' : ''));
-  if (tab === 'all' || tab === 'crypto') hold += crypto ? sec('Crypto', crypto, '<span class="status open"><i aria-hidden="true"></i>24/7</span>') + riskLine(CRYPTO_RISK) : tab === 'crypto' ? '<p class="empty">No crypto yet.</p>' : '';
   if (tab === 'cash') hold += `<div class="sh"><h2>Cash</h2></div>` + cashRows();
   const wl = WL();
   return top('Portfolio', `<button class="ic" type="button" data-go="search" aria-label="Search">${ico(I.search)}</button>`) +
@@ -326,7 +344,8 @@ R.home = () => { if (!S.opened) return homeNew(); const t = totals(); const pf =
   <div style="margin-top:20px">${guideCard()}</div>
   <div class="sh"><h2>Watchlist</h2><button class="more" type="button" data-go="watchlists">Edit</button></div>
   <div class="chips" role="group" aria-label="Watchlist">${Object.keys(S.watchlists).map(n => `<button type="button" class="chip" data-wl="${esc(n)}" aria-pressed="${S.wl === n}">${esc(n)}<small>${S.watchlists[n].length}</small></button>`).join('')}</div>
-  <div class="list" style="margin-top:8px">${wl.map(s => assetRow(A[s])).join('') || '<p class="empty">This list is empty. Add from any stock or coin with the star.</p>'}</div>${wl.some(s => A[s].t === 'crypto') ? riskLine(CRYPTO_RISK) : ''}
+  <div class="list" style="margin-top:8px">${wl.map(s => assetRow(A[s])).join('') || '<p class="empty">This list is empty. Add from any stock or fund with the star.</p>'}</div>
+  ${cryptoLink()}
   <div class="sh"><h2>Grow with swipe</h2></div>
   <button type="button" class="card panelcard" data-go="roundups"><small>New in swipe</small><b>Invest the change from every order</b><small class="d">Round up express, food and ride payments to the next ₺10 and invest the difference. Your ${S.points.toLocaleString('en-US')} points can buy fractional shares too.</small><span class="cta">Set up round-ups</span></button>
   </div>${note()}`; };
@@ -335,42 +354,42 @@ const guideCard = () => `<button type="button" class="card" data-go="guide"><sma
 
 /* Markets (tab) */
 let MSEG = 'US', MOVE = 'gain';
-R.markets = () => { const segs = [['US','US'],['BIST','Borsa Istanbul'],['EU','Europe'],['Crypto','Crypto'],['TR','Funds'],['VIOP','Futures']];
+R.markets = () => { const segs = [['US','US'],['BIST','Borsa Istanbul'],['EU','Europe'],['TR','Funds'],['VIOP','Futures']];
   const inSeg = Object.values(A).filter(a => a.m === MSEG);
   const movers = [...inSeg].sort((x, y) => MOVE === 'gain' ? y.ch - x.ch : x.ch - y.ch).slice(0, 5);
-  return top('Markets') + `<div class="pad"><button type="button" class="btn secondary full" data-go="search" style="justify-content:flex-start;color:var(--mute);font-weight:400;margin:12px 0 16px">${ico(I.search)}Search stocks, funds, crypto</button>
+  return top('Markets') + `<div class="pad"><button type="button" class="btn secondary full" data-go="search" style="justify-content:flex-start;color:var(--mute);font-weight:400;margin:12px 0 16px">${ico(I.search)}Search stocks and funds</button>
   <div class="idx" role="list" aria-label="Market indices">${INDICES.map(([n, v, c]) => `<div role="listitem"><small>${n}</small><b>${v}</b><span class="${cls(c)}">${pct(c)}</span></div>`).join('')}</div>
   <div style="margin-top:20px" class="chips" role="group" aria-label="Market">${segs.map(([k, l]) => `<button type="button" class="chip" data-seg="${k}" aria-pressed="${k === MSEG}">${l}</button>`).join('')}</div>
   <p class="meta" style="margin:10px 0 0">${statusEl(MSEG)}${updEl()}</p>
-  ${MSEG === 'Crypto' ? riskLine(CRYPTO_RISK) : ''}${MSEG === 'VIOP' ? riskBanner('Futures use leverage: a small price move can cost more than the margin you put up.') : ''}${MSEG === 'TR' ? riskBanner('Fund prices go down as well as up. Past returns do not predict future returns.') : ''}
+  ${MSEG === 'VIOP' ? riskBanner('Futures use leverage: a small price move can cost more than the margin you put up.') : ''}${MSEG === 'TR' ? riskBanner('Fund prices go down as well as up. Past returns do not predict future returns.') : ''}
   <div class="sh"><h2>${MSEG === 'TR' || MSEG === 'VIOP' ? 'All' : 'Top movers today'}</h2>${MSEG === 'TR' || MSEG === 'VIOP' ? '' : `<span class="seg" role="group" aria-label="Movers" style="padding:2px"><button type="button" data-move="gain" aria-pressed="${MOVE === 'gain'}" style="padding:0 10px">Gainers</button><button type="button" data-move="loss" aria-pressed="${MOVE === 'loss'}" style="padding:0 10px">Losers</button></span>`}</div>
   <div class="list">${(MSEG === 'TR' || MSEG === 'VIOP' ? inSeg : movers).map(a => assetRow(a, a.t === 'fund' ? `Risk ${a.sri} of 7 · fee ${a.fee} a year` : undefined)).join('')}</div>
   <div class="sh"><h2>Lists</h2></div><div class="list">${LISTS.map(l => `<button type="button" class="row" data-go="list/${l.id}"><span class="tk" aria-hidden="true">${ico(I.list)}</span><span class="main"><b>${l.n}</b><small>${l.d}</small></span><span class="val mute">${l.s.length}</span></button>`).join('')}</div>
   <div class="sh"><h2>Coming up</h2><button class="more" type="button" data-go="calendar">Calendar</button></div>
   <div class="list"><button type="button" class="row" data-go="ipo/ENRJ"><span class="tk" aria-hidden="true">${ico(I.spark)}</span><span class="main"><b>Public offering: Anadolu Clean Energy</b><small>Requests 21–23 December · ₺38.00 a share</small></span></button>
   <button type="button" class="row" data-go="calendar"><span class="tk" aria-hidden="true">${ico(I.cal)}</span><span class="main"><b>US inflation data</b><small>Tuesday 16:30 · consumer prices, November</small></span></button></div>
-  ${MSEG === 'Crypto' ? '' : riskLine(CRYPTO_RISK)}<button type="button" class="card" style="margin-top:20px" data-msg="swipe Pro for desktop is opening on your computer"><small>Desktop</small><b>swipe Pro on your computer</b><small class="d">Multi-chart layouts, indicators and trading from the chart. Same account, free.</small></button></div>${note()}`; };
+  <button type="button" class="card" style="margin-top:20px" data-msg="swipe Pro for desktop is opening on your computer"><small>Desktop</small><b>swipe Pro on your computer</b><small class="d">Multi-chart layouts, indicators and trading from the chart. Same account, free.</small></button></div>${note()}`; };
 const LISTS = [
-  {id:'popular', n:'Most held on swipe', d:'What swipe investors hold most', s:['NVDA','AAPL','TSLA','SPY','THYAO','BTC']},
+  {id:'popular', n:'Most held on swipe', d:'What swipe investors hold most', s:['NVDA','AAPL','TSLA','SPY','THYAO']},
   {id:'dividend', n:'Dividend payers', d:'Companies that pay a regular dividend', s:['KO','MSFT','AAPL','BIMAS']},
   {id:'index', n:'Index funds', d:'Spread one trade across many companies', s:['SPY','QQQ','SWT']},
   {id:'chips', n:'Chips and AI', d:'Companies that design or make chips', s:['NVDA','ASML','MSFT']},
   {id:'earnings', n:'Earnings this month', d:'Results expected before February', s:['AAPL','MSFT','TSLA','SAP','ASML']}
 ];
-R.list = id => { const l = LISTS.find(x => x.id === id) || LISTS[0]; const hasC = l.s.some(s => A[s].t === 'crypto');
-  return bar(l.n) + `<div class="pad"><p class="body" style="margin-top:16px">${l.d}. A list is a starting point for research, not a recommendation.</p><div class="list">${l.s.map(s => assetRow(A[s])).join('')}</div>${hasC ? riskLine(CRYPTO_RISK) : ''}</div>${note()}`; };
+R.list = id => { const l = LISTS.find(x => x.id === id) || LISTS[0];
+  return bar(l.n) + `<div class="pad"><p class="body" style="margin-top:16px">${l.d}. A list is a starting point for research, not a recommendation.</p><div class="list">${l.s.map(s => assetRow(A[s])).join('')}</div></div>${note()}`; };
 
 /* Search */
 let Q = '';
-R.search = () => bar('Search') + `<div class="pad" style="padding-top:16px"><div class="field"><label for="q">Name or ticker</label><input id="q" class="inp" type="search" autocomplete="off" value="${esc(Q)}" placeholder="For example Apple or THYAO"></div><div class="list" id="res"></div><div id="resRisk"></div></div>${note()}`;
-const paintSearch = () => { const q = Q.trim().toLowerCase(); const hits = Object.values(A).filter(a => !q || a.s.toLowerCase().includes(q) || a.n.toLowerCase().includes(q)).slice(0, q ? 20 : 8);
+R.search = () => bar('Search') + `<div class="pad" style="padding-top:16px"><div class="field"><label for="q">Name or ticker</label><input id="q" class="inp" type="search" autocomplete="off" value="${esc(Q)}" placeholder="For example ${CX ? 'Solana or ETH' : 'Apple or THYAO'}"></div><div class="list" id="res"></div><div id="resRisk"></div></div>${note()}`;
+const paintSearch = () => { const q = Q.trim().toLowerCase(); const hits = Object.values(A).filter(a => (a.t === 'crypto') === CX).filter(a => !q || a.s.toLowerCase().includes(q) || a.n.toLowerCase().includes(q)).slice(0, q ? 20 : 8);
   $('res').innerHTML = hits.length ? hits.map(a => assetRow(a, esc(a.s + ' · ' + KIND[a.t] + ' · ' + (a.x || a.m)), false)).join('') : `<p class="empty">Nothing found for “${esc(Q)}”.</p>`;
   $('resRisk').innerHTML = hits.some(a => a.t === 'crypto') ? riskLine(CRYPTO_RISK) : ''; };
 
 /* Asset detail (stock, ETF, fund) */
 R.stock = s => { const a = A[s] || A.NVDA; const c = CUR(a); const p = S.pos[a.s]; const w = WL().includes(a.s); const isF = a.t === 'fund';
   const an = a.an ? a.an.reduce((x, y) => x + y, 0) : 0;
-  return bar(`${esc(a.n)} <span class="tick2">${esc(a.s)}</span>`, `<button class="ic" type="button" data-watch="${a.s}" aria-pressed="${w}" aria-label="${w ? 'Remove from “' + esc(S.wl) + '”' : 'Add to “' + esc(S.wl) + '”'}">${ico(I.star)}</button><button class="ic" type="button" data-go="alert/${a.s}" aria-label="Set a price alert">${ico(I.bell)}</button><button class="ic" type="button" data-msg="Share link copied" aria-label="Share">${ico(I.share)}</button>`) +
+  return bar(`${esc(a.n)} <span class="tick2">${esc(a.s)}</span>`, `<button class="ic" type="button" data-watch="${a.s}" aria-pressed="${w}" aria-label="${w ? 'Remove from “' + esc(wlName()) + '”' : 'Add to “' + esc(wlName()) + '”'}">${ico(I.star)}</button><button class="ic" type="button" data-go="alert/${a.s}" aria-label="Set a price alert">${ico(I.bell)}</button><button class="ic" type="button" data-msg="Share link copied" aria-label="Share">${ico(I.share)}</button>`) +
   (halted(a) ? riskBanner('Trading in Tesla is halted by the exchange while news is released. New orders wait until trading resumes.', true).replace('class="risk sticky"', 'class="risk sticky strong"') : '') +
   `<div class="ph"><div class="k"><span>${esc(a.s)} · ${esc(a.x || 'Fund')}</span>${isF ? '' : `<span class="seg" role="group" aria-label="Chart type" style="padding:2px"><button type="button" data-ctype="line" aria-pressed="${S.ctype !== 'candles'}" style="padding:0 10px">Line</button><button type="button" data-ctype="candles" aria-pressed="${S.ctype === 'candles'}" style="padding:0 10px">Candles</button></span>`}</div><p class="big" id="pxNow">${price(a)}</p><p class="chg" id="pxChg"></p><p class="meta">${statusEl(a.m)}${updEl()}</p></div>` +
   assetChart(a, {vol:!isF, candles:!isF && S.ctype === 'candles'}) +
@@ -395,7 +414,7 @@ R.stock = s => { const a = A[s] || A.NVDA; const c = CUR(a); const p = S.pos[a.s
 
 /* Crypto detail */
 R.coin = s => { const a = A[s] || A.BTC; const p = S.pos[a.s]; const w = WL().includes(a.s);
-  return bar(esc(a.n), `<button class="ic" type="button" data-watch="${a.s}" aria-pressed="${w}" aria-label="${w ? 'Remove from “' + esc(S.wl) + '”' : 'Add to “' + esc(S.wl) + '”'}">${ico(I.star)}</button><button class="ic" type="button" data-go="alert/${a.s}" aria-label="Set a price alert">${ico(I.bell)}</button>`) +
+  return bar(esc(a.n), `<button class="ic" type="button" data-watch="${a.s}" aria-pressed="${w}" aria-label="${w ? 'Remove from “' + esc(wlName()) + '”' : 'Add to “' + esc(wlName()) + '”'}">${ico(I.star)}</button><button class="ic" type="button" data-go="alert/${a.s}" aria-label="Set a price alert">${ico(I.bell)}</button>`) +
   riskBanner(CRYPTO_RISK, true) +
   `<div class="ph"><div class="k"><span>${a.s} · SwipeCrypto</span></div><p class="big" id="pxNow">${price(a)}</p><p class="chg" id="pxChg"></p><p class="meta">${statusEl('Crypto')}${updEl()}</p></div>` + assetChart(a, {vol:true}) +
   `<div class="pad">${p ? `<div class="sh"><h2>Your ${esc(a.n)}</h2></div><dl class="kv"><div><dt>Amount</dt><dd>${qfmt(p.q)} ${a.s}</dd></div><div><dt>Value</dt><dd>${money(p.q * a.p, '$')}</dd></div><div><dt>Return</dt><dd class="${cls(a.p - p.c)}">${smoney((a.p - p.c) * p.q)} (${pct((a.p / p.c - 1) * 100)})</dd></div></dl>` : ''}
@@ -602,23 +621,24 @@ R.suitability = () => { const qs = [
 
 /* Recurring */
 let RC = {};
-R.recurring = s => { const a = A[s] || A.SPY; const c = a.t === 'crypto' ? '$' : CUR(a); if (RC.s !== a.s) RC = {s:a.s, amt:a.t === 'fund' || c === '₺' ? '500' : '25', f:'Monthly', src:c === '₺' ? 'Lira cash' : 'Dollar cash'};
+R.recurring = s => { const a = A[s] || (CX ? A.BTC : A.SPY); const plans = S.plans.map((p, i) => ({p, i})).filter(x => isC(x.p.s) === CX); const c = a.t === 'crypto' ? '$' : CUR(a); if (RC.s !== a.s) RC = {s:a.s, amt:a.t === 'fund' || c === '₺' ? '500' : '25', f:'Monthly', src:c === '₺' ? 'Lira cash' : 'Dollar cash'};
   const nexts = (() => { const out = []; const d = new Date(TODAY); for (let i = 0; i < 3; i++) { if (RC.f === 'Weekly') d.setUTCDate(d.getUTCDate() + 7 - (i ? 0 : d.getUTCDay() - 1 < 0 ? 0 : 0)); else if (RC.f === 'Every two weeks') d.setUTCDate(d.getUTCDate() + 14); else d.setUTCMonth(d.getUTCMonth() + 1, 1); out.push(d.toLocaleDateString('en-GB', {day:'numeric', month:'long', timeZone:'UTC'})); } return out; })();
-  return bar('Invest on a schedule') + (a.t === 'crypto' ? riskBanner(CRYPTO_RISK, true) : '') + `<div class="pad"><h2 class="h">${esc(a.n)}</h2><p class="body">Buying a fixed amount on a schedule spreads your purchases over time. It does not prevent losses.</p>
+  return bar(CX ? 'Buy on a schedule' : 'Invest on a schedule') + (a.t === 'crypto' ? riskBanner(CRYPTO_RISK, true) : '') + `<div class="pad"><h2 class="h">${esc(a.n)}</h2><p class="body">Buying a fixed amount on a schedule spreads your purchases over time. It does not prevent losses.</p>
   <div class="field"><label for="rcAmt">Amount each time</label><div class="amtin"><span aria-hidden="true">${c}</span><input id="rcAmt" inputmode="decimal" value="${esc(RC.amt)}" aria-describedby="rcErr"></div><p class="err" id="rcErr" hidden></p></div>
   <div class="field"><span class="lbl" id="rcf">How often</span><div class="chips" role="group" aria-labelledby="rcf">${['Weekly', 'Every two weeks', 'Monthly'].map(f => `<button type="button" class="chip" data-rcf="${f}" aria-pressed="${RC.f === f}">${f}</button>`).join('')}</div></div>
   <div class="field"><span class="lbl" id="rcs">Pay from</span><div class="chips" role="group" aria-labelledby="rcs">${[c === '₺' ? 'Lira cash' : 'Dollar cash', 'Round-ups from swipe orders'].map(f => `<button type="button" class="chip" data-rcs="${f}" aria-pressed="${RC.src === f}">${f}</button>`).join('')}</div></div>
   <dl class="kv"><div><dt>Next three buys</dt><dd>${nexts.join(' · ')}</dd></div><div><dt>If cash is short</dt><dd>We skip that buy and tell you</dd></div></dl>
-  ${S.plans.length ? `<div class="sh"><h2>Your plans</h2></div><div class="list">${S.plans.map((p, i) => `<div class="row"><span class="tk" aria-hidden="true">${esc(p.s)}</span><span class="main"><b>${money(p.amt, A[p.s].t === 'crypto' ? '$' : CUR(A[p.s]), 0)} ${p.f.toLowerCase()}</b><small>${esc(A[p.s].n)} · ${esc(p.src)}</small></span><button type="button" class="btn secondary" style="min-height:44px;padding:0 12px;font-size:14px" data-delplan="${i}">Stop</button></div>`).join('')}</div>` : ''}</div>${note()}
+  ${plans.length ? `<div class="sh"><h2>Your plans</h2></div><div class="list">${plans.map(({p, i}) => `<div class="row"><span class="tk" aria-hidden="true">${esc(p.s)}</span><span class="main"><b>${money(p.amt, A[p.s].t === 'crypto' ? '$' : CUR(A[p.s]), 0)} ${p.f.toLowerCase()}</b><small>${esc(A[p.s].n)} · ${esc(p.src)}</small></span><button type="button" class="btn secondary" style="min-height:44px;padding:0 12px;font-size:14px" data-delplan="${i}">Stop</button></div>`).join('')}</div>` : ''}</div>${note()}
   <div class="dock"><button class="btn primary" type="button" id="rcGo">Start plan</button></div>`; };
 
 /* Alerts */
 let AL = {};
-R.alerts = () => { const any = S.alerts.some(x => A[x.s].t === 'crypto'); return bar('Price alerts', `<button class="ic" type="button" data-go="alert/NVDA" aria-label="New alert">${ico(I.plus, 2)}</button>`) + `<div class="pad"><p class="body" style="margin-top:16px">We send a notification when a price crosses your level. Alerts stay on until you remove them.</p>
-  <div class="list" id="alList">${S.alerts.length ? S.alerts.map((x, i) => { const a = A[x.s]; return `<div class="row">${tkb(a)}<span class="main"><b>${esc(a.n)} ${x.k === 'above' ? 'rises above' : x.k === 'below' ? 'falls below' : 'moves'} ${x.k === 'move' ? x.v + '% in a day' : money(x.v, a.t === 'crypto' ? '$' : CUR(a), pdp(a))}</b><small>Now ${price(a)}</small></span><button type="button" class="btn secondary" style="min-height:44px;padding:0 12px;font-size:14px" data-delalert="${i}" aria-label="Remove alert for ${esc(a.n)}">Remove</button></div>`; }).join('') : '<p class="empty">No alerts yet.</p>'}</div>${any ? riskLine(CRYPTO_RISK) : ''}</div>${note()}
-  <div class="dock"><button class="btn primary" type="button" data-go="alert/NVDA">New alert</button></div>`; };
+const ALS = () => S.alerts.map((x, i) => ({x, i})).filter(o => isC(o.x.s) === CX);
+R.alerts = () => { const first = CX ? 'ETH' : 'NVDA'; return bar('Price alerts', `<button class="ic" type="button" data-go="alert/${first}" aria-label="New alert">${ico(I.plus, 2)}</button>`) + `<div class="pad"><p class="body" style="margin-top:16px">We send a notification when a price crosses your level. Alerts stay on until you remove them.</p>
+  <div class="list" id="alList">${ALS().length ? ALS().map(({x, i}) => { const a = A[x.s]; return `<div class="row">${tkb(a)}<span class="main"><b>${esc(a.n)} ${x.k === 'above' ? 'rises above' : x.k === 'below' ? 'falls below' : 'moves'} ${x.k === 'move' ? x.v + '% in a day' : money(x.v, a.t === 'crypto' ? '$' : CUR(a), pdp(a))}</b><small>Now ${price(a)}</small></span><button type="button" class="btn secondary" style="min-height:44px;padding:0 12px;font-size:14px" data-delalert="${i}" aria-label="Remove alert for ${esc(a.n)}">Remove</button></div>`; }).join('') : '<p class="empty">No alerts yet.</p>'}</div>${CX ? riskLine(CRYPTO_RISK) : ''}</div>${note()}
+  <div class="dock"><button class="btn primary" type="button" data-go="alert/${first}">New alert</button></div>`; };
 R.alert = s => { const a = A[s] || A.NVDA; const c = a.t === 'crypto' ? '$' : CUR(a); if (AL.s !== a.s) AL = {s:a.s, k:'above', v:''};
-  return bar('New alert') + (a.t === 'crypto' ? riskBanner(CRYPTO_RISK, true) : '') + `<div class="pad" style="padding-top:16px"><div class="field"><label for="alS">Stock, fund or coin</label><span class="selw"><select id="alS" class="inp">${Object.values(A).filter(x => x.t !== 'future').map(x => `<option value="${x.s}"${x.s === a.s ? ' selected' : ''}>${esc(x.n)} (${x.s})</option>`).join('')}</select></div>
+  return bar('New alert') + (a.t === 'crypto' ? riskBanner(CRYPTO_RISK, true) : '') + `<div class="pad" style="padding-top:16px"><div class="field"><label for="alS">${CX ? 'Coin' : 'Stock or fund'}</label><span class="selw"><select id="alS" class="inp">${Object.values(A).filter(x => x.t !== 'future' && isC(x.s) === CX).map(x => `<option value="${x.s}"${x.s === a.s ? ' selected' : ''}>${esc(x.n)} (${x.s})</option>`).join('')}</select></div>
   <p class="body">Now ${price(a)}</p>
   <div class="field"><span class="lbl" id="alk">Tell me when it</span><div class="chips" role="group" aria-labelledby="alk">${[['above', 'Rises above'], ['below', 'Falls below'], ['move', 'Moves by a percent']].map(([k, l]) => `<button type="button" class="chip" data-alk="${k}" aria-pressed="${AL.k === k}">${l}</button>`).join('')}</div></div>
   <div class="field"><label for="alV">${AL.k === 'move' ? 'Percent in one day' : 'Price, ' + (c === '$' ? 'dollars' : c === '€' ? 'euros' : 'lira')}</label><input id="alV" class="inp" inputmode="decimal" value="${esc(AL.v)}" aria-describedby="alErr"><p class="err" id="alErr" hidden></p></div></div>${note()}
@@ -655,8 +675,8 @@ R.compare = s => { const a = A[s] || A.NVDA; const b = A[CMP === a.s ? (a.s === 
 
 /* Market guide */
 R.guide = () => bar('Market guide') + `<div class="pad"><h2 class="h">Today in markets</h2><p class="body">A generated summary of news and filings. It can contain mistakes. It is not advice and does not know your situation.</p>
-  ${[['US', 'Chip stocks led the Nasdaq higher after strong data-centre orders were reported by two suppliers. Nvidia rose 2.41%.', 'Newswires, company filings'], ['Türkiye', 'Borsa Istanbul gained 1.21%, led by banks after quarterly results. The lira was little changed against the dollar.', 'KAP disclosures, Borsa Istanbul data'], ['Your portfolio', 'Your largest move today came from Nvidia. Your crypto holdings fell with the wider market.', 'Your holdings and prices']].map(([h, t, src]) => `<div class="ai" style="margin-bottom:12px"><b style="font-size:15px">${h}</b><p style="margin:6px 0 0;font-size:14px">${t}</p><p class="src">Sources: ${src}</p></div>`).join('')}
-  <button type="button" class="btn secondary full" data-msg="Thanks, we use this to improve the guide">Report a mistake</button>${riskLine(CRYPTO_RISK)}</div>${note()}`;
+  ${[['US', 'Chip stocks led the Nasdaq higher after strong data-centre orders were reported by two suppliers. Nvidia rose 2.41%.', 'Newswires, company filings'], ['Türkiye', 'Borsa Istanbul gained 1.21%, led by banks after quarterly results. The lira was little changed against the dollar.', 'KAP disclosures, Borsa Istanbul data'], ['Your portfolio', 'Your largest move today came from Nvidia. The rest of your holdings were little changed.', 'Your holdings and prices']].map(([h, t, src]) => `<div class="ai" style="margin-bottom:12px"><b style="font-size:15px">${h}</b><p style="margin:6px 0 0;font-size:14px">${t}</p><p class="src">Sources: ${src}</p></div>`).join('')}
+  <button type="button" class="btn secondary full" data-msg="Thanks, we use this to improve the guide">Report a mistake</button></div>${note()}`;
 
 /* Deposit / convert */
 let DP = {dir:'in', amt:''};
@@ -680,16 +700,19 @@ R.roundups = () => bar('Round-ups and points') + `<div class="pad"><h2 class="h"
 
 /* Activity (tab) */
 let ACT = 'orders';
-const AFILT = [['all', 'All'], ['stocks', 'Shares'], ['opt', 'Options'], ['crypto', 'Crypto'], ['fund', 'Funds'], ['fut', 'Futures']];
+const AFILT = [['all', 'All'], ['stocks', 'Shares'], ['opt', 'Options'], ['fund', 'Funds'], ['fut', 'Futures']];
 const ordClass = x => x.kind === 'option' ? 'opt' : A[x.s].t === 'crypto' ? 'crypto' : A[x.s].t === 'fund' ? 'fund' : A[x.s].t === 'future' ? 'fut' : 'stocks';
 const ST_LABEL = {open:'Open', queued:'Waiting for open', filled:'Filled', partial:'Partly filled', cancelled:'Cancelled', rejected:'Rejected'};
-R.activity = () => { const o = S.orders.filter(x => S.actf === 'all' || ordClass(x) === S.actf); const isOpen = x => ['open', 'queued', 'partial'].includes(x.st);
-  const line = x => { const a = A[x.s]; const desc = x.kind === 'option' ? x.desc : `${x.side === 'buy' ? 'Buy' : 'Sell'} ${x.q ? qfmt(x.q) : ''} ${a.t === 'crypto' ? a.s : a.t === 'fund' ? 'units' : a.t === 'future' ? 'contracts' : 'shares'}`;
+let CACT = 'all';
+R.activity = () => { const actf = S.actf === 'crypto' ? 'all' : S.actf; const move = x => ['convert', 'transfer'].includes(x.type);
+  const o = S.orders.filter(x => isC(x.s) === CX && (CX ? CACT === 'all' || (CACT === 'move') === move(x) : actf === 'all' || ordClass(x) === actf)); const isOpen = x => ['open', 'queued', 'partial'].includes(x.st);
+  const line = x => { const a = A[x.s]; const desc = x.kind === 'option' || a.t === 'crypto' && x.desc ? x.desc : `${x.side === 'buy' ? 'Buy' : 'Sell'} ${x.q ? qfmt(x.q) : ''} ${a.t === 'crypto' ? a.s : a.t === 'fund' ? 'units' : a.t === 'future' ? 'contracts' : 'shares'}`;
     return `<button type="button" class="row" data-go="orderdetail/${x.id}">${tkb(a)}<span class="main"><b>${esc(a.n)}</b><small>${esc(desc)} · ${x.type}${x.px ? ' at ' + money(x.px, x.cur, pdp(a)) : x.lim ? ' at ' + money(x.lim, x.cur) : ''}</small></span><span class="val"><small class="stt ${x.st}">${ST_LABEL[x.st]}</small><small>${x.when}</small></span></button>`; };
-  const hasC = o.some(x => A[x.s].t === 'crypto');
+  const list = `<div class="sh"><h2>Open</h2></div><div class="list">${o.filter(isOpen).map(line).join('') || '<p class="empty">No open orders.</p>'}</div><div class="sh"><h2>History</h2></div><div class="list">${o.filter(x => !isOpen(x)).map(line).join('') || '<p class="empty">Nothing here yet.</p>'}</div>`;
+  if (CX) return top('Activity') + `<div class="pad"><div class="chips" role="group" aria-label="Show" style="margin-top:12px">${[['all', 'All'], ['trade', 'Buys and sells'], ['move', 'Converted and sent']].map(([k, l]) => `<button type="button" class="chip" data-cact="${k}" aria-pressed="${CACT === k}">${l}</button>`).join('')}</div>${list}${riskLine(CRYPTO_RISK)}</div>${note()}`;
   return top('Activity') + `<div class="pad"><div class="seg" role="group" aria-label="Show" style="margin-top:8px"><button type="button" data-act="orders" aria-pressed="${ACT === 'orders'}">Orders</button><button type="button" data-act="money" aria-pressed="${ACT === 'money'}">Money</button><button type="button" data-act="docs" aria-pressed="${ACT === 'docs'}">Documents</button></div>
-  ${ACT === 'orders' ? `<div class="chips" role="group" aria-label="Filter orders" style="margin-top:12px">${AFILT.map(([k, l]) => `<button type="button" class="chip" data-actf="${k}" aria-pressed="${S.actf === k}">${l}</button>`).join('')}</div>
-  <div class="sh"><h2>Open</h2></div><div class="list">${o.filter(isOpen).map(line).join('') || '<p class="empty">No open orders.</p>'}</div><div class="sh"><h2>History</h2></div><div class="list">${o.filter(x => !isOpen(x)).map(line).join('') || '<p class="empty">Nothing here yet.</p>'}</div>${hasC ? riskLine(CRYPTO_RISK) : ''}` : ''}
+  ${ACT === 'orders' ? `<div class="chips" role="group" aria-label="Filter orders" style="margin-top:12px">${AFILT.map(([k, l]) => `<button type="button" class="chip" data-actf="${k}" aria-pressed="${actf === k}">${l}</button>`).join('')}</div>
+  ${list}` : ''}
   ${ACT === 'money' ? `<div class="list" style="margin-top:16px">${S.transfers.map(t => `<div class="row"><span class="tk" aria-hidden="true">${ico(I.swap)}</span><span class="main"><b>${esc(t.t)}</b><small>${t.when}</small></span><span class="val">${t.v}</span></div>`).join('') || '<p class="empty">No money movements yet.</p>'}</div>` : ''}
   ${ACT === 'docs' ? `<div class="list" style="margin-top:16px">${[['Monthly statement, November', 'PDF · all accounts'], ['Trade confirmations, December', 'PDF · 6 trades'], ['Tax summary, 2026', 'Gains, dividends and withholding, ready in February'], ['US tax form W-8BEN', 'Signed 4 March 2026 · valid until 2029']].map(([t, d]) => `<button type="button" class="row" data-msg="${esc(t)} is downloading"><span class="tk" aria-hidden="true">${ico(I.doc)}</span><span class="main"><b>${t}</b><small>${d}</small></span></button>`).join('')}</div>` : ''}</div>${note()}`; };
 
@@ -706,7 +729,7 @@ R.orderdetail = id => { const x = S.orders.find(o => o.id === id); if (!x) retur
   ${canCancel ? `<div class="dock"><button class="btn secondary" type="button" id="cancelBtn" aria-haspopup="dialog" aria-controls="sheet">Cancel order</button></div>` : ''}`; };
 
 /* Notifications */
-R.inbox = () => bar('Notifications', unread() ? `<button class="btn quiet" type="button" data-readall style="min-height:44px;padding:0 12px;font-size:14px">Mark all read</button>` : '') + `<div class="pad"><div class="list" style="margin-top:12px">${S.inbox.map(n => `<button type="button" class="row" data-note="${n.id}"><span class="tk" aria-hidden="true">${ico(n.t.includes('alert') ? I.bell : n.t.includes('Dividend') ? I.coin : n.t.includes('Order') ? I.check : I.doc)}</span><span class="main"><b>${n.read ? '' : '<i class="udot" aria-hidden="true"></i>'}${esc(n.t)}${n.read ? '' : '<span class="vh">, unread</span>'}</b><small>${esc(n.d)}</small></span><span class="val"><small>${n.when}</small></span></button>`).join('') || '<p class="empty">No notifications.</p>'}</div>${S.inbox.some(n => /bitcoin|crypto|ether|BTC|ETH/i.test(n.t + ' ' + n.d)) ? riskLine(CRYPTO_RISK) : ''}
+R.inbox = () => bar('Notifications', unread() ? `<button class="btn quiet" type="button" data-readall style="min-height:44px;padding:0 12px;font-size:14px">Mark all read</button>` : '') + `<div class="pad"><div class="list" style="margin-top:12px">${S.inbox.filter(mine).map(n => `<button type="button" class="row" data-note="${n.id}"><span class="tk" aria-hidden="true">${ico(n.t.includes('alert') ? I.bell : n.t.includes('Dividend') ? I.coin : n.t.includes('Order') ? I.check : I.doc)}</span><span class="main"><b>${n.read ? '' : '<i class="udot" aria-hidden="true"></i>'}${esc(n.t)}${n.read ? '' : '<span class="vh">, unread</span>'}</b><small>${esc(n.d)}</small></span><span class="val"><small>${n.when}</small></span></button>`).join('') || '<p class="empty">No notifications.</p>'}</div>${CX ? riskLine(CRYPTO_RISK) : ''}
   <button type="button" class="row" data-go="account" style="margin-top:12px"><span class="tk" aria-hidden="true">${ico(I.user)}</span><span class="main"><b>Notification settings</b><small>Orders, alerts, dividends and news</small></span></button></div>${note()}`;
 
 /* Watchlists: several lists, reorder, remove, create */
@@ -720,11 +743,11 @@ R.watchlists = () => { const wl = WL(); return bar('Edit watchlists') + `<div cl
 /* Returns, with real return in lira */
 let RET = '1Y';
 R.returns = () => { const t = totals(); const al = allocation(); const inv = t.invested; const m = {'1M':.08, '1Y':1, 'All':2.3}[RET];
-  const unreal = Object.entries(S.pos).reduce((x, [k, p]) => x + (A[k].p - p.c) * p.q * TRYRATE(A[k]), 0);
+  const unreal = POS().reduce((x, [k, p]) => x + (A[k].p - p.c) * p.q * TRYRATE(A[k]), 0);
   const realized = 18240.50 * m, divs = 1420.30 * m, fees = 312.80 * m, net = unreal * Math.min(1, m) + realized + divs - fees;
   const nominal = net / Math.max(1, inv - net) * 100; const usd = {'1M':1.9, '1Y':24.6, 'All':71.0}[RET], cpi = {'1M':2.1, '1Y':31.0, 'All':88.0}[RET];
   const real = ((1 + nominal / 100) / (1 + cpi / 100) - 1) * 100, vsUsd = ((1 + nominal / 100) / (1 + usd / 100) - 1) * 100;
-  const top3 = Object.entries(S.pos).map(([k, p]) => ({a:A[k], v:(A[k].p - p.c) * p.q * TRYRATE(A[k])})).sort((x, y) => Math.abs(y.v) - Math.abs(x.v)).slice(0, 4);
+  const top3 = POS().map(([k, p]) => ({a:A[k], v:(A[k].p - p.c) * p.q * TRYRATE(A[k])})).sort((x, y) => Math.abs(y.v) - Math.abs(x.v)).slice(0, 4);
   const bars = [['Your return in lira', nominal], ['Dollar against lira', usd], ['Inflation, consumer prices', cpi]]; const mx = Math.max(...bars.map(b => Math.abs(b[1])));
   return bar('Returns') + `<div class="pad" style="padding-top:12px"><div class="seg" role="group" aria-label="Period">${[['1M', '1 month'], ['1Y', '1 year'], ['All', 'Since you joined']].map(([k, l]) => `<button type="button" data-ret="${k}" aria-pressed="${RET === k}">${l}</button>`).join('')}</div>
   <p class="big" style="margin-top:20px">${S.hide ? '•••••' : smoney(toDisp(net, '₺'), S.ccy)}</p><p class="chg ${cls(net)}">${pct(nominal)} <span class="mute">total return, in lira</span></p>
@@ -733,7 +756,7 @@ R.returns = () => { const t = totals(); const al = allocation(); const inv = t.i
   <div class="bars" role="img" aria-label="${bars.map(b => b[0] + ' ' + pct(b[1])).join(', ')}">${bars.map(([l, v], i) => `<div><span>${l}</span><span class="bt"><i style="width:${(Math.abs(v) / mx * 100).toFixed(1)}%;background:var(--${i ? 'mute' : v < 0 ? 'alert' : 'ink'})"></i></span><b class="${i ? '' : cls(v)}">${pct(v)}</b></div>`).join('')}</div>
   <dl class="kv" style="margin-top:12px"><div><dt>After inflation</dt><dd class="${cls(real)}">${pct(real)}</dd></div><div><dt>Compared with holding dollars</dt><dd class="${cls(vsUsd)}">${pct(vsUsd)}</dd></div></dl>
   <div class="sh"><h2>Biggest contributors</h2></div><div class="list">${top3.map(({a, v}) => `<div class="row">${tkb(a)}<span class="main"><b>${esc(a.n)}</b><small>${KIND[a.t]}</small></span><span class="val"><b class="${cls(v)}">${S.hide ? '•••' : smoney(toDisp(v, '₺'), S.ccy)}</b></span></div>`).join('')}</div>
-  <p class="body" style="font-size:12px;margin-top:12px">Money-weighted return. Inflation is the official consumer price index for the same period (sample values). Taxes on gains are not deducted.</p>${riskLine(CRYPTO_RISK)}</div>${note()}`; };
+  <p class="body" style="font-size:12px;margin-top:12px">Money-weighted return. Inflation is the official consumer price index for the same period (sample values). Taxes on gains are not deducted.</p></div>${note()}`; };
 
 /* Opening the investment account */
 let OPN = {step:0, us:null, name:'', sign:'', ag:{}};
@@ -742,7 +765,7 @@ R.open = () => { const st = OPN.step; let body = '';
   if (st === 0) body = `<h2 class="h">Tax residence</h2><p class="body">US law asks every non-US investor to confirm their tax status before buying US shares.</p>
     <dl class="kv"><div><dt>Country of tax residence</dt><dd>Türkiye</dd></div><div><dt>Identity</dt><dd>Checked with SwipeFinance</dd></div></dl>
     <div class="field" style="margin-top:16px"><span class="lbl" id="usq">Are you a US citizen or US tax resident?</span><div role="radiogroup" aria-labelledby="usq">${opt('no', 'No')}${opt('yes', 'Yes')}</div></div>
-    ${OPN.us === 'yes' ? '<p class="risk strong">US persons need a different form (W-9) and a US account. Our support team will help you; you can still use Borsa Istanbul, funds and crypto.</p>' : ''}<p class="err" id="opErr" hidden></p>`;
+    ${OPN.us === 'yes' ? '<p class="risk strong">US persons need a different form (W-9) and a US account. Our support team will help you; you can still use Borsa Istanbul and funds.</p>' : ''}<p class="err" id="opErr" hidden></p>`;
   if (st === 1) body = `<h2 class="h">Form W-8BEN</h2><p class="body">This form lowers the US tax on your dividends from 30% to 20% under the Türkiye–US tax treaty. It is valid for three years.</p>
     <div class="field"><label for="opName">Full name, as on your ID</label><input id="opName" class="inp" autocomplete="name" value="${esc(OPN.name)}" aria-describedby="opNameErr"><p class="err" id="opNameErr" hidden></p></div>
     <div class="field"><label for="opSign">Sign by typing your full name again</label><span class="hint">Your typed name is your electronic signature.</span><input id="opSign" class="inp" autocomplete="off" value="${esc(OPN.sign)}" aria-describedby="opSignErr"><p class="err" id="opSignErr" hidden></p></div>
@@ -766,9 +789,9 @@ R.account = () => { const sw = (k, t, d) => `<button type="button" class="sw" ro
   ${sw('roundups', 'Round-ups from swipe orders', 'Invest the change from every payment')}
   <div class="sh"><h2>Appearance</h2></div><div class="seg" role="group" aria-label="Theme">${[['light', 'Light'], ['dark', 'Dark'], ['device', 'Match device']].map(([k, l]) => `<button type="button" data-theme-set="${k}" aria-pressed="${S.theme === k}">${l}</button>`).join('')}</div>
   <p class="body" style="font-size:12px;margin-top:6px">swipe is light by default. Dark is easier at night and is only used when you choose it.</p>
-  <div class="sh"><h2>Plans and alerts</h2></div><div class="list">${link('recurring/SPY', I.repeat, 'Recurring investments', S.plans.length + ' active')}${link('alerts', I.bell, 'Price alerts', S.alerts.length + ' active')}${link('activity', I.doc, 'Statements and tax', 'Monthly statements, confirmations, tax summary')}</div>
-  <div class="sh"><h2>Accounts</h2></div><dl class="kv"><div><dt>US and European shares</dt><dd>Held by our US partner broker · SIPC</dd></div><div><dt>Borsa Istanbul and funds</dt><dd>Held at the central registry (MKK)</dd></div><div><dt>Crypto</dt><dd>Held by our licensed custody partner</dd></div></dl>
-  <div class="list" style="margin-top:20px"><a class="row" href="/finance/" target="_blank" rel="noopener"><span class="tk" aria-hidden="true">${ico(I.card)}</span><span class="main"><b>SwipeFinance cash and card</b><small>Your lira balance, transfers and debit card</small></span></a>
+  <div class="sh"><h2>Plans and alerts</h2></div><div class="list">${link('recurring/SPY', I.repeat, 'Recurring investments', S.plans.filter(p => !isC(p.s)).length + ' active')}${link('alerts', I.bell, 'Price alerts', ALS().length + ' active')}${link('activity', I.doc, 'Statements and tax', 'Monthly statements, confirmations, tax summary')}</div>
+  <div class="sh"><h2>Accounts</h2></div><dl class="kv"><div><dt>US and European shares</dt><dd>Held by our US partner broker · SIPC</dd></div><div><dt>Borsa Istanbul and funds</dt><dd>Held at the central registry (MKK)</dd></div></dl>${cryptoLink()}
+  <div class="list" style="margin-top:20px"><a class="row" href="/finance/"><span class="tk" aria-hidden="true">${ico(I.card)}</span><span class="main"><b>SwipeFinance cash and card</b><small>Your lira balance, transfers and debit card</small></span></a>
   <button type="button" class="row" data-msg="Opening 24/7 support chat"><span class="tk" aria-hidden="true">${ico(I.user)}</span><span class="main"><b>Help, 24 hours a day</b><small>Chat or call</small></span></button>
   ${link('open', I.doc, 'Account opening', S.opened ? 'Open · W-8BEN signed' : 'Not finished')}</div>
   <div class="sh"><h2>Demo states</h2></div><p class="body" style="font-size:12px">Try how swipe behaves when things go wrong.</p>
@@ -782,13 +805,49 @@ R.margin = () => bar('Margin') + `<div class="pad"><h2 class="h">Borrow to buy B
   <label class="check"><input type="checkbox" id="mgAck"${S.margin ? ' checked' : ''}><span>I understand margin risks and the margin agreement.</span></label><p class="err" id="mgErr" hidden>Confirm that you understand before turning margin on.</p></div>${note()}
   <div class="dock"><button class="btn primary" type="button" id="mgGo">${S.margin ? 'Turn margin off' : 'Turn margin on'}</button></div>`;
 
+/* ───────── SwipeCrypto: its own home, markets, account and coin chooser ───────── */
+if (CX) {
+  const coins = () => Object.values(A).filter(a => a.t === 'crypto');
+  const link = (go, icn, t, d) => `<button type="button" class="row" data-go="${go}"><span class="tk" aria-hidden="true">${ico(icn)}</span><span class="main"><b>${t}</b><small>${d}</small></span></button>`;
+  const down = '<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>', minus = '<path d="M5 12h14"/>';
+  const eye = () => `<button type="button" class="eye" data-hide aria-pressed="${S.hide}" aria-label="${S.hide ? 'Show values' : 'Hide values'}">${ico(S.hide ? '<path d="M3 3l18 18"/><path d="M10.6 6.1A10 10 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3.2 3.9M6.6 6.6C3.7 8.4 2 12 2 12s3.5 6 10 6c1.8 0 3.3-.4 4.6-1"/>' : '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/>')}</button>`;
+  R.home = () => { const held = POS().map(([k, p]) => ({a:A[k], p})).sort((x, y) => y.a.p * y.p.q - x.a.p * x.p.q); const stake = coins().filter(a => a.stake);
+    const acts = [['pick/buy', I.plus, 'Buy', 1], ['pick/sell', minus, 'Sell'], ['convert', I.swap, 'Convert'], ['pick/send', I.share, 'Send'], ['pick/receive', down, 'Receive']];
+    return top('Home') + `<section class="hero" aria-label="Your crypto"><div class="ph" style="padding-top:8px"><div class="k"><span class="kv1">Your crypto ${eye()}</span><span class="seg" style="padding:2px" role="group" aria-label="Show values in"><button type="button" data-ccy="₺" aria-pressed="${S.ccy === '₺'}" aria-label="Lira" style="min-width:44px">₺</button><button type="button" data-ccy="$" aria-pressed="${S.ccy === '$'}" aria-label="Dollars" style="min-width:44px">$</button></span></div>
+    <p class="big" id="pxNow" aria-live="off">${showTotal(totals().total)}</p><p class="chg" id="pxChg">${held.length ? '' : '<span class="mute">Buy your first coin to start</span>'}</p>
+    <p class="meta">${updEl()}<span>Cash to buy with ${S.hide ? '•••' : money(S.cashUSD, '$')}</span></p></div>${held.length ? chartBlock('__pf', pfSeries, S.ccy, 2, 'Crypto value chart', null) : ''}
+    <div class="tiles">${acts.map(([g, i, l, hi]) => `<button class="qa${hi ? ' hi' : ''}" type="button" data-go="${g}"><span class="bx">${ico(i, 2)}</span>${l}</button>`).join('')}</div></section>
+    <div class="pad">${riskLine(CRYPTO_RISK)}
+    ${S.opened ? '' : `<button type="button" class="card" style="margin-top:20px" data-go="open"><small>Get started</small><b>Open your investment account</b><small class="d">One account covers SwipeCrypto and SwipeInvest. About 4 minutes.</small></button>`}
+    <div class="sh"><h2>Your coins</h2></div><div class="list">${held.map(prow).join('') || '<p class="empty">No coins yet.</p>'}</div>
+    <div class="sh"><h2>Watchlist</h2><button class="more" type="button" data-go="markets">All coins</button></div><div class="list">${WL().map(s => assetRow(A[s])).join('') || '<p class="empty">Tap the star on a coin to keep it here.</p>'}</div>
+    <div class="sh"><h2>Staking</h2></div><div class="list">${stake.map(a => `<button type="button" class="row" data-go="stake/${a.s}">${tkb(a)}<span class="main"><b>${a.n}</b><small>Paid daily, the rate changes</small></span><span class="val"><b>About ${a.stake.toFixed(2)}%</b><small>a year</small></span></button>`).join('')}</div></div>${note()}`; };
+  R.markets = () => { const l = coins().sort((x, y) => MOVE === 'gain' ? y.ch - x.ch : x.ch - y.ch);
+    return top('Markets') + `<div class="pad"><p class="meta" style="margin-top:16px">${statusEl('Crypto')}${updEl()}</p>${riskLine(CRYPTO_RISK)}
+    <div class="sh"><h2>All coins</h2><span class="seg" role="group" aria-label="Sort" style="padding:2px"><button type="button" data-move="gain" aria-pressed="${MOVE === 'gain'}" style="padding:0 10px">Gainers</button><button type="button" data-move="loss" aria-pressed="${MOVE === 'loss'}" style="padding:0 10px">Losers</button></span></div>
+    <div class="list">${l.map(a => assetRow(a, a.s + ' · ' + a.cap)).join('')}</div><p class="body" style="margin-top:8px;font-size:12px">The small number is the market cap. Change is over the last 24 hours.</p></div>${note()}`; };
+  /* Buy, Sell, Send and Receive ask which coin first */
+  const PICK = {buy:['Buy', a => 'order/' + a.s + '/buy'], sell:['Sell', a => 'order/' + a.s + '/sell', 1], send:['Send', a => 'send/' + a.s, 1], receive:['Receive', a => 'receive/' + a.s]};
+  R.pick = k => { const [t, to, held] = PICK[k] || PICK.buy; const l = coins().filter(a => !held || S.pos[a.s]);
+    return bar(t) + riskBanner(CRYPTO_RISK, true) + `<div class="pad"><h2 class="h">Which coin?</h2><div class="list" style="margin-top:12px">${l.map(a => `<button type="button" class="row" data-go="${to(a)}">${tkb(a)}<span class="main"><b>${a.n}</b><small>${S.pos[a.s] ? 'You have ' + qfmt(S.pos[a.s].q) + ' ' + a.s : a.s}</small></span><span class="val"><b data-px="${a.s}">${price(a)}</b><small data-ch="${a.s}" class="${cls(a.ch)}">${pct(a.ch)}</small></span></button>`).join('') || '<p class="empty">You have no coins yet.</p>'}</div></div>${note()}`; };
+  R.networks = () => bar('Networks and fees') + `<div class="pad"><p class="body" style="margin-top:16px">Pick the same network on both sides. Coins sent on another network are lost.</p>${coins().map(a => `<div class="sh"><h2>${a.n}</h2></div><dl class="kv">${NETS[a.s].map(n => `<div><dt>${n[0]}</dt><dd>${n[1]} ${a.s} · ${n[2]}</dd></div>`).join('')}</dl>`).join('')}${riskLine(CRYPTO_RISK)}</div>${note()}`;
+  R.risks = () => bar('Risks and safekeeping') + riskBanner(CRYPTO_RISK, true) + `<div class="pad"><h2 class="h">Before you buy</h2><dl class="kv">${[['Price', 'Can fall sharply at any hour'], ['Transfers', 'Cannot be reversed'], ['Staking', 'Rates change; unlocking takes days'], ['Stablecoins', 'Not a bank deposit'], ['Your coins', 'Held by our licensed custody partner'], ['Deposit insurance', 'Does not cover crypto']].map(([d, t]) => `<div><dt>${d}</dt><dd style="max-width:62%">${t}</dd></div>`).join('')}</dl></div>${note()}`;
+  R.account = () => top('Account') + `<div class="pad"><div class="sh"><h2>Trading</h2></div><div class="list">${link('suitability', I.gauge, 'Risk profile', S.risk || 'Not done yet, needed before your first buy')}${link('alerts', I.bell, 'Price alerts', ALS().length + ' active')}${link('recurring/ETH', I.repeat, 'Buy on a schedule', S.plans.filter(p => isC(p.s)).length + ' active')}</div>
+    <div class="sh"><h2>Transfers</h2></div><div class="list">${link('whitelist', I.shield, 'Address book', S.book.length + (S.book.length === 1 ? ' saved address' : ' saved addresses'))}${link('networks', I.layers, 'Networks and fees', 'Cost and time for each coin')}${link('risks', I.doc, 'Risks and safekeeping', 'What can go wrong, and who holds your coins')}</div>${riskLine(CRYPTO_RISK)}
+    <div class="sh"><h2>Appearance</h2></div><div class="seg" role="group" aria-label="Theme">${[['light', 'Light'], ['dark', 'Dark'], ['device', 'Match device']].map(([k, l]) => `<button type="button" data-theme-set="${k}" aria-pressed="${S.theme === k}">${l}</button>`).join('')}</div>
+    <div class="sh"><h2>Cash</h2></div><div class="list">${link('deposit', I.swap, 'Add dollars to buy with', money(S.cashUSD, '$') + ' available')}</div>
+    <div class="sh"><h2>More from swipe</h2></div><div class="list">${[['/invest/', 'invest', 'SwipeInvest', 'Shares, funds and options'], ['/finance/', 'finance', 'SwipeFinance', 'Your lira balance, transfers and debit card'], ['/', 'services', 'All of swipe', 'Food, express, rides and more']].map(([h, i, t, d]) => `<a class="row" href="${h}"><img class="appicon" src="/img/apps/${i}.svg" alt="" width="40" height="40"><span class="main"><b>${t}</b><small>${d}</small></span></a>`).join('')}</div></div>${note()}`;
+}
+
 /* ───────── router ───────── */
-const TABS = [['home', 'Portfolio', I.chart], ['markets', 'Markets', I.search], ['activity', 'Activity', I.list], ['account', 'Account', I.user]];
+const TABS = [CX ? ['home', 'Home', I.home] : ['home', 'Portfolio', I.chart], CX ? ['markets', 'Markets', I.chart] : ['markets', 'Markets', I.search], ['activity', 'Activity', I.list], ['account', 'Account', I.user]];
 const tabbar = $('tabbar');
 tabbar.innerHTML = TABS.map(([k, l, i]) => `<button type="button" data-go="${k}">${ico(i)}${l}</button>`).join('');
 const NEED_RISK = ['order', 'contract', 'future'];
 let ROUTE = '';
-const render = (focus) => { const parts = (location.hash.slice(1) || 'home').split('/'); let [r, ...args] = parts; if (!R[r]) r = 'home';
+const render = (focus) => { const parts = (location.hash.slice(1) || 'home').split('/'); let [r, ...args] = parts; if (!R[r]) r = 'home'; tidy();
+  const own = ownerOf(parts); if (own && own !== APP && API.online) { location.replace('/' + own + '/#' + parts.join('/')); return; }
+  if (CX && r === 'order' && !A[args[0]]) r = 'home'; /* a coin is always chosen first */
   if (NEED_RISK.includes(r) && !S.opened) { history.replaceState(null, '', '#open'); try { sessionStorage.setItem('swipe.inv.next', parts.join('/')); } catch (e) {} r = 'open'; args = []; }
   else if (NEED_RISK.includes(r) && !S.risk) { history.replaceState(null, '', '#suitability'); try { sessionStorage.setItem('swipe.inv.next', parts.join('/')); } catch (e) {} r = 'suitability'; args = []; }
   const isTab = TABS.some(t => t[0] === r); const v = $('view');
@@ -918,7 +977,7 @@ document.addEventListener('click', e => { const t = e.target.closest('button,a')
   if (d.range) { CH.r = d.range; return paintChart(); }
   if (d.ccy) { S.ccy = d.ccy; save(); return rerender(); }
   if (d.hide != null) { S.hide = !S.hide; save(); return rerender(); }
-  if (d.watch) { const l = WL(), i = l.indexOf(d.watch); i < 0 ? l.push(d.watch) : l.splice(i, 1); save(); say(i < 0 ? `Added to “${S.wl}”` : `Removed from “${S.wl}”`); return rerender(); }
+  if (d.watch) { const l = WL(), i = l.indexOf(d.watch); i < 0 ? l.push(d.watch) : l.splice(i, 1); save(); say(i < 0 ? `Added to “${wlName()}”` : `Removed from “${wlName()}”`); return rerender(); }
   if (d.seg) { MSEG = d.seg; return rerender(); }
   if (d.move) { MOVE = d.move; return rerender(); }
   if (d.side) { O.side = d.side; O.q = ''; O.amt = ''; return rerender(); }
@@ -948,9 +1007,10 @@ document.addEventListener('click', e => { const t = e.target.closest('button,a')
   if (d.wl) { S.wl = d.wl; save(); return rerender(); }
   if (d.ctype) { S.ctype = d.ctype; save(); return rerender(); }
   if (d.ocv) { OC.v = d.ocv; if (d.ocv === 'both' && !['lc', 'lp'].includes(OC.st)) OC.st = 'lc'; return rerender(); }
+  if (d.cact) { CACT = d.cact; return rerender(); }
   if (d.actf) { S.actf = d.actf; save(); return rerender(); }
   if (d.ret) { RET = d.ret; return rerender(); }
-  if (d.readall != null) { S.inbox.forEach(n => n.read = true); save(); say('All marked as read'); return rerender(); }
+  if (d.readall != null) { S.inbox.filter(mine).forEach(n => n.read = true); save(); say('All marked as read'); return rerender(); }
   if (d.note) { const n = S.inbox.find(x => x.id === d.note); n.read = true; save(); return go(n.go); }
   if (d.wmove) { const [i, dir] = d.wmove.split('|').map(Number); const l = WL(); const j = i + dir; [l[i], l[j]] = [l[j], l[i]]; save(); return rerender(); }
   if (d.wdel) { S.watchlists[S.wl] = WL().filter(x => x !== d.wdel); save(); say(`Removed from “${S.wl}”`); return rerender(); }
@@ -979,7 +1039,7 @@ const tickOnce = () => { if (!LIVE() || document.hidden) { document.querySelecto
   document.querySelectorAll('[data-ch]').forEach(e => { const a = A[e.dataset.ch]; if (moved.has(a.s)) { e.textContent = pct(a.ch); e.className = cls(a.ch); } });
   document.querySelectorAll('[data-pv]').forEach(e => { const a = A[e.dataset.pv]; if (moved.has(a.s)) e.textContent = dmoney(+e.dataset.q * a.p, CUR(a)); });
   document.querySelectorAll('[data-upd]').forEach(e => { e.textContent = updText(); e.classList.remove('warn'); });
-  if (CH && CH.i == null && document.activeElement !== $('chart') && (moved.has(CH.key) || (CH.key === '__pf' && Object.keys(S.pos).some(k => moved.has(k))))) paintChart(); };
+  if (CH && CH.i == null && document.activeElement !== $('chart') && (moved.has(CH.key) || (CH.key === '__pf' && POS().some(([k]) => moved.has(k))))) paintChart(); };
 setInterval(tickOnce, 4000);
 addEventListener('online', () => rerender()); addEventListener('offline', () => rerender());
 
@@ -990,8 +1050,8 @@ const ADDR_IN = {BTC:'bc1q9h7k3x2v8l0m4n6p5r2t8w3y7z0a4s6d8f9g2', ETH:'0x7A3f9c2
 if (!S.book) S.book = [{n:'My hardware wallet', s:'BTC', net:'Bitcoin', a:'bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh', own:true, added:NOW0() - 864e5 * 30}];
 function NOW0() { return Date.now(); }
 const cryptoList = () => Object.values(A).filter(a => a.t === 'crypto');
-let CV = {from:'BTC', to:'ETH', amt:''};
-R.convert = () => { const f = A[CV.from], t = A[CV.to]; const have = S.pos[f.s]?.q || 0; const v = num(CV.amt); const spread = 0.005; const out = v ? v * f.p * (1 - spread) / t.p : 0;
+let CV = {from:null, to:'ETH', amt:''};
+R.convert = () => { if (!CV.from) { CV.from = cryptoList().find(a => S.pos[a.s])?.s || 'BTC'; if (CV.to === CV.from) CV.to = cryptoList().find(a => a.s !== CV.from).s; } const f = A[CV.from], t = A[CV.to]; const have = S.pos[f.s]?.q || 0; const v = num(CV.amt); const spread = 0.005; const out = v ? v * f.p * (1 - spread) / t.p : 0;
   return bar('Convert') + riskBanner(CRYPTO_RISK, true) + `<div class="pad"><h2 class="h">Swap one coin for another</h2><p class="body">One step, no selling to lira in between. The rate is fixed for 15 seconds after you review.</p>
   <div class="field"><label for="cvFrom">From</label><span class="selw"><select id="cvFrom" class="inp">${cryptoList().map(a => `<option value="${a.s}"${a.s === CV.from ? ' selected' : ''}>${esc(a.n)} · you have ${qfmt(S.pos[a.s]?.q || 0)}</option>`).join('')}</select></span></div>
   <div class="field"><label for="cvAmt">Amount in ${f.s}</label><input id="cvAmt" class="inp" inputmode="decimal" autocomplete="off" value="${esc(CV.amt)}" aria-describedby="cvAmtErr"><p class="err" id="cvAmtErr" hidden></p>
@@ -1076,4 +1136,6 @@ on2('bookdel', i => { S.book.splice(+i, 1); save(); rerender(); });
 function on2(k, fn) { document.addEventListener('click', e => { const t = e.target.closest('button'); if (t && t.dataset[k] != null && !t.disabled) { e.stopPropagation(); fn(t.dataset[k], t); } }, true); }
 
 render(false);
+/* SwipeCrypto shows the server's prices, the ones orders are filled at */
+if (CX && API.online) API.req('GET', '/api/invest/instruments').then(l => { let n = 0; for (const r of l) { const a = A[r.symbol]; if (!a || a.t !== 'crypto' || !(+r.price > 0) || +r.price === a.p) continue; a.pc *= r.price / a.p; a.p = +r.price; n++; } if (n && !document.activeElement?.matches('input,select')) rerender(); }).catch(() => {});
 }

@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="ds-proper-nouns" content="SwipeFinance,SwipeInvest,SwipeCrypto,Bitcoin,Ethereum,Packed,Good">
 <title>swipe super app</title>
+<link rel="icon" href="/img/apps/services.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/img/apps/services.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap">
 <style>
@@ -69,12 +71,8 @@ a{color:inherit}
 .fin small,.cry small{display:block;color:var(--mute);font-size:12px;font-weight:500;letter-spacing:.02em}
 .fin b,.cry b{display:block;font:600 16px var(--font-body);margin:3px 0 4px}
 .fin span.d,.cry span.d{display:block;color:var(--mute);font-size:13px}
-.mini{width:84px;height:54px;border-radius:8px;background:var(--panel-line);position:relative;align-self:start;margin-top:4px}
-.mini::before{content:"";position:absolute;left:9px;top:12px;width:13px;height:10px;border-radius:2px;background:var(--chip-shade)}
-.mini::after{content:"";position:absolute;right:9px;bottom:9px;width:5px;height:5px;border-radius:3px;background:var(--citron)}
-.cry{width:100%;color:inherit;text-decoration:none;display:grid;grid-template-columns:1fr auto;gap:4px 14px;align-items:center;border:1px solid var(--line);border-radius:16px;padding:16px;background:var(--bg);text-align:left}
-.coins{display:flex}
-.coins i{width:30px;height:30px;border-radius:99px;display:grid;place-items:center;font:600 14px var(--font-body);font-style:normal;border:1px solid var(--tile2);background:var(--bg);margin-left:-8px}
+.appicon{display:block;width:48px;height:48px;border-radius:12px;align-self:start}.fin .appicon{box-shadow:0 0 0 1px var(--panel-line)}
+.cry{width:100%;color:inherit;text-decoration:none;display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center;border:1px solid var(--line);border-radius:16px;padding:16px;background:var(--bg);text-align:left}
 .risk{grid-column:1/-1;font-size:12px;color:var(--mute);border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
 
 /* offers carousel */
@@ -152,9 +150,9 @@ a{color:inherit}
 <section class="sec" aria-labelledby="monT">
 <div class="sh"><h2 id="monT">Money</h2></div>
 <div class="money">
-<a class="fin" href="/finance/"><span class="mini" aria-hidden="true"></span><span><small>SwipeFinance</small><b id="finB">A current account inside swipe</b><span class="d" id="finD">Free debit card and instant transfers. 5% back in points on swipe orders.</span><span class="cta" id="finC">Open account</span></span></a>
-<a class="cry" href="/invest/"><span><small>SwipeInvest</small><b>Invest in shares and funds</b><span class="d">US and Borsa Istanbul shares, ETFs, funds and options in one portfolio.</span></span><svg width="56" height="32" viewBox="0 0 56 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 26l11-8 9 5 13-14 8 5L54 4"/></svg><span class="risk">Investments can go down as well as up; you can lose money.</span></a>
-<button class="cry" type="button" data-open="SwipeCrypto"><span><small>SwipeCrypto</small><b>Buy and hold crypto</b><span class="d">Bitcoin, Ethereum and more, next to your SwipeFinance balance.</span></span><span class="coins" aria-hidden="true"><i>₿</i><i>Ξ</i><i>₮</i></span><span class="risk">Crypto prices move fast; you can lose money.</span></button>
+<a class="fin" href="/finance/"><img class="appicon" src="/img/apps/finance.svg" alt="" width="40" height="40"><span><small>SwipeFinance</small><b id="finB">Your everyday current account</b><span class="d" id="finD">Free debit card and instant transfers. 5% back in points on swipe orders.</span><span class="cta" id="finC">Open account</span></span></a>
+<a class="cry" href="/invest/"><img class="appicon" src="/img/apps/invest.svg" alt="" width="40" height="40"><span><small>SwipeInvest</small><b>Invest in shares and funds</b><span class="d">US and Borsa Istanbul shares, ETFs, funds and options in one portfolio.</span></span><span class="risk">Investments can go down as well as up; you can lose money.</span></a>
+<a class="cry" href="/crypto/"><img class="appicon" src="/img/apps/crypto.svg" alt="" width="40" height="40"><span><small>SwipeCrypto</small><b>Buy and hold crypto</b><span class="d">Bitcoin, Ethereum and more, next to your SwipeFinance balance.</span></span><span class="risk">Crypto prices move fast; you can lose money.</span></a>
 </div>
 </section>
 
@@ -307,8 +305,8 @@ $('opts').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const id
 $('addNew').onclick=()=>{location.href=SV+'addresses'};
 
 /* every entry point opens the working app for that service */
-const SV='/services/#',INV='/invest/#';
-const TO={'swipe express':SV+'store/x-swipe','swipe market':SV+'mhome','swipe food':SV+'food','swipe ride':SV+'ride','swipe water':SV+'water','swipe flowers':SV+'flowers','SwipeCrypto':INV+'coin/BTC',
+const SV='/services/#';
+const TO={'swipe express':SV+'store/x-swipe','swipe market':SV+'mhome','swipe food':SV+'food','swipe ride':SV+'ride','swipe water':SV+'water','swipe flowers':SV+'flowers','SwipeCrypto':'/crypto/',
 'Opening account':SV+'account','Opening activity':SV+'orders','Opening notifications':SV+'inbox','Opening order tracking':SV+'orders','Opening search':SV+'search','Opening services':SV+'home'};
 const launch=(k,label)=>{say('Opening '+label);if(TO[k])location.href=TO[k]};
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){location.href=g.dataset.go;return}const o=e.target.closest('[data-open]');if(o){launch(o.dataset.open,o.dataset.open);return}

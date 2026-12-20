@@ -73,4 +73,10 @@ class GuestsOffTest {
     // This slice has no wallet endpoint, so getting past the access rule ends in "not found".
     assertEquals(404, mvc.perform(get("/api/wallet").header("Authorization", bearer(false))).andReturn().getResponse().getStatus());
   }
+
+  @Test
+  void everyAppHasItsOwnAddress() throws Exception {
+    for (String app : new String[] {"services", "finance", "invest", "crypto", "account"})
+      assertEquals("/" + app + "/index.html", mvc.perform(get("/" + app + "/")).andExpect(status().isOk()).andReturn().getResponse().getForwardedUrl());
+  }
 }

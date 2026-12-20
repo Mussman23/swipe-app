@@ -1,6 +1,6 @@
 # swipe
 
-swipe is a super app: food, express groceries, a marketplace, rides, water and flower delivery, the SwipeFinance current account and an investing and crypto app.
+swipe is a super app: food, express groceries, a marketplace, rides, water and flower delivery, the SwipeFinance current account, SwipeInvest and SwipeCrypto.
 
 This repository is the working app: a **Java Spring Boot** backend on **Postgres (Neon)** and a web client built from the approved prototypes and the swipe design system.
 
@@ -22,7 +22,7 @@ cp .env.example .env        # then fill in DATABASE_URL, DATABASE_USER, DATABASE
 ./mvnw spring-boot:run      # Windows: mvnw.cmd spring-boot:run
 ```
 
-Open http://localhost:8080 (super app home), `/services/`, `/finance/`, `/invest/`, `/account/`. API docs: http://localhost:8080/api/docs.
+Open http://localhost:8080 (super app home), `/services/`, `/finance/`, `/invest/`, `/crypto/`, `/account/`. API docs: http://localhost:8080/api/docs.
 
 The first start creates the tables and loads the catalogue (Flyway). Visitors sign in or create an account first. `GUESTS=true` (on in the `dev` and `test` profiles) lets people look around with a guest account instead.
 
@@ -38,7 +38,7 @@ cd backend && ./mvnw test                      # API tests, needs a local Postgr
 SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run
 cd tests && npm install && npx playwright install chromium
 B=http://localhost:8080
-SERVICES_URL=$B/services/ FINANCE_URL=$B/finance/ INVEST_URL=$B/invest/ npx playwright test tests/flow-*.spec.ts --trace off
+SERVICES_URL=$B/services/ FINANCE_URL=$B/finance/ INVEST_URL=$B/invest/ CRYPTO_URL=$B/crypto/ npx playwright test tests/flow-*.spec.ts --trace off
 SWIPE_URL="$B/finance/?demo=on#home" npx playwright test tests/standards.spec.ts --trace off
 ```
 

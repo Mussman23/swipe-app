@@ -1,0 +1,12 @@
+<div class="splash" id="splash" aria-hidden="true">__ICON__<span>__NAME__</span></div>
+<script>
+/* Launch screen: only when the app is opened (not on reload, Back or moving inside it), still with reduced motion (app-look.css turns the animation off).
+ * At least 0.7 s, then until the page may show (API.gate), at most 5 s. */
+(() => {
+  const s = document.getElementById('splash'), nav = performance.getEntriesByType('navigation')[0], from = document.referrer.split('#')[0];
+  if ((nav && nav.type !== 'navigate') || from === location.origin + location.pathname) return s.remove();
+  s.classList.add('on'); const t = Date.now();
+  const end = () => { const ms = Date.now() - t; if (ms < 700 || (ms < 5000 && document.documentElement.style.visibility === 'hidden')) return setTimeout(end, 50); s.classList.add('out'); setTimeout(() => s.remove(), 220); };
+  end();
+})();
+</script>

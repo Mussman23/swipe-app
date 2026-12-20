@@ -1,10 +1,13 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-app="invest">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="ds-proper-nouns" content="Anadolu,Clean,Energy,Ege,Logistics,Northwind,Robotics,SwipeFinance,SwipeCrypto,Invest,BIST,VİOP,ETF,Nasdaq,Xetra,Euronext,Amsterdam,Borsa,Istanbul,DAX,Characteristics,Gold,Pro">
-<title>SwipeFinance invest</title>
+<title>SwipeInvest</title>
+<link rel="icon" href="/img/apps/invest.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/img/apps/invest.png">
+<meta name="apple-mobile-web-app-title" content="SwipeInvest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
 <style>
@@ -282,9 +285,47 @@ html[data-theme=dark] .cta,html[data-theme=dark] .oncit{color:var(--bg)}
 html[data-theme=dark] .chip[aria-pressed=true] small{color:var(--tile2)}
 html[data-theme=dark] .alloc i[style*="--ink"]{outline:0}
 
+
+/* each app's own look: icon, header and launch screen (shared by every app page) */
+.appicon{display:block;width:40px;height:40px;border-radius:10px;flex:none}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand .nm{display:block;font:600 13px var(--font-body);letter-spacing:-.01em;color:var(--mute)}
+.splash{display:none;position:fixed;inset:0;z-index:100;background:#ffffff;color:#111111;place-content:center;justify-items:center;gap:16px;font:600 22px var(--font-display);letter-spacing:-.03em;transition:opacity .2s}
+.splash svg{display:block;width:96px;height:96px;animation:splash .35s ease-out}
+.splash.on{display:grid;visibility:visible}
+.splash.out{opacity:0;pointer-events:none}
+@keyframes splash{from{opacity:.4;transform:scale(.86)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.splash,.splash svg{animation:none;transition:none}}
+/* SwipeCrypto: black header and portfolio. The dark theme's own tokens are used on the black panel. */
+html[data-app=crypto] #view.tabs>.top,.hero{background:#111111;color:#f2f2f0;--bg:#111111;--ink:#f2f2f0;--mute:#b8b8b8;--tile:#1d1d1c;--tile2:#333333;--line:#333333;--alert:#ff7a6e;--positive:#5cc995}
+html[data-app=crypto] #view.tabs>.top{padding-bottom:12px}
+.hero{padding:4px 0 20px}
+.hero .tiles{grid-template-columns:repeat(5,minmax(0,1fr));padding:0 20px;margin-top:12px}
+.hero .qa{color:var(--ink)}
+.hero .qa.hi .bx{background:#e2f26b;color:#111111}
+.hero .eye,.hero .ic{color:var(--ink)}
+html[data-app=crypto] .row .tk{border-radius:99px}
+/* SwipeFinance: citron header with the balance on it */
+html[data-app=finance] #view.tabs>.top,.band{background:#e2f26b;color:#111111;--bg:#ffffff;--ink:#111111;--mute:#3d3d2a;--line:#ffffff}
+html[data-app=finance] #view.tabs>.top{padding-bottom:12px}
+html[data-app=finance] #view.tabs>.top .bell em{border-color:#e2f26b}
+.band{padding:0 0 20px}
+html[data-app] .band .chip[aria-pressed=true] small{color:#b8b8b8}
 </style>
 </head>
 <body>
+<div class="splash" id="splash" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="#111111"/><g fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 33l8.5-9 7 5L35 16.5"/></g><circle cx="35" cy="16.5" r="3.2" fill="#e2f26b"/></svg><span>SwipeInvest</span></div>
+<script>
+/* Launch screen: only when the app is opened (not on reload, Back or moving inside it), still with reduced motion (app-look.css turns the animation off).
+ * At least 0.7 s, then until the page may show (API.gate), at most 5 s. */
+(() => {
+  const s = document.getElementById('splash'), nav = performance.getEntriesByType('navigation')[0], from = document.referrer.split('#')[0];
+  if ((nav && nav.type !== 'navigate') || from === location.origin + location.pathname) return s.remove();
+  s.classList.add('on'); const t = Date.now();
+  const end = () => { const ms = Date.now() - t; if (ms < 700 || (ms < 5000 && document.documentElement.style.visibility === 'hidden')) return setTimeout(end, 50); s.classList.add('out'); setTimeout(() => s.remove(), 220); };
+  end();
+})();
+</script>
 <div class="app" data-ds-frame>
 <main id="view"></main>
 <nav class="tabbar" id="tabbar" aria-label="Invest menu" hidden></nav>
