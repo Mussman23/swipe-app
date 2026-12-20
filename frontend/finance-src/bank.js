@@ -38,7 +38,7 @@ const _render = render;
 
 /* ───────── onboarding (kept from the first flow) ───────── */
 let OB = {step:0};
-R.intro = () => `<div class="pad" style="padding-top:calc(16px + env(safe-area-inset-top))"><div style="display:flex;justify-content:space-between;align-items:center"><div class="brand"><img class="appicon" src="/img/apps/finance.svg" alt="" width="40" height="40"><span class="nm">SwipeFinance</span></div>${allApps()}</div><h1 id="h1" tabindex="-1" class="h" style="font:600 30px/1.1 var(--font-display);letter-spacing:-.03em;margin:32px 0 8px">Your everyday current account</h1>
+R.intro = () => `<div class="pad" style="padding-top:calc(16px + env(safe-area-inset-top))"><div class="brand">${toHome()}<img class="appicon" src="/img/apps/finance.svg" alt="" width="40" height="40"><span class="nm">SwipeFinance</span></div><h1 id="h1" tabindex="-1" class="h" style="font:600 30px/1.1 var(--font-display);letter-spacing:-.03em;margin:32px 0 8px">Your everyday current account</h1>
   <p class="body">Free debit card, instant transfers with FAST, bills, savings and 2% back in points on swipe orders.</p>${kvl([['Monthly fee', '₺0'], ['Transfers with FAST', 'Free, 24/7'], ['Card abroad', 'No FX fee up to ₺25,000 a month'], ['Your money', 'Kept at partner banks; e-money is not covered by deposit insurance']])}
   <label class="check" style="margin-top:12px"><input type="checkbox" id="obAg"><span>I have read the framework agreement and the privacy notice.</span></label><p class="err" id="obAgErr" hidden></p></div>${note('Design sample: balances, rates, people and companies are example values.')}
   <div class="dock"><button type="button" class="btn primary" id="obGo">Open my account</button></div>`;
@@ -49,6 +49,7 @@ R.verify = () => bar('Check your identity') + `<div class="pad"><div class="step
     `<h2 class="h">Take a short video selfie</h2><p class="body">Look at the camera and turn your head slowly. This proves it is you holding the ID.</p>`}</div>${note()}
   <div class="dock"><button type="button" class="btn primary" id="vGo">${OB.step === 0 ? 'Scan ID card' : 'Start video'}</button></div>`;
 const tcOk = s => { if (!/^[1-9]\d{10}$/.test(s)) return false; const d = s.split('').map(Number); const o = d[0] + d[2] + d[4] + d[6] + d[8], e = d[1] + d[3] + d[5] + d[7]; return ((o * 7 - e) % 10 + 10) % 10 === d[9] && d.slice(0, 10).reduce((a, b) => a + b, 0) % 10 === d[10]; };
+STEPBACK.verify = () => OB.step > 0 && (OB.step = 0, true);
 after.verify = () => $('vGo').addEventListener('click', async () => { if (OB.step === 0) { const v = $('tc').value.trim(); if (!tcOk(v)) return showErr('tc', 'This identity number is not valid. Check the 11 digits.'); OB.tc = v; OB.step = 1; return rerender(); }
   const vb = $('vGo'); vb.disabled = true; const ok = await API.cmd('/api/finance/verify', {nationalId:OB.tc}, (f, m) => { OB.step = 0; rerender(); showErr('tc', m); }); if (!ok) return; OB = {step:0}; S.activated = true; save(); go('ready'); });
 R.ready = () => `<div class="pad done"><span class="tick" aria-hidden="true">${ico(I.check, 2.2)}</span><h1 id="h1" tabindex="-1" class="h" style="margin-top:0">Your account is open</h1><p class="body">Your virtual card works now; the physical card arrives in 2 working days. Your IBAN is ready to share.</p>

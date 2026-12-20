@@ -111,6 +111,7 @@ a{color:inherit}
 .scrim{position:fixed;inset:0;background:var(--scrim);z-index:40;display:none}
 .scrim.on{display:block}
 .sheet{position:fixed;left:50%;bottom:0;transform:translate(-50%,105%);width:100%;max-width:440px;background:var(--bg);border-radius:16px 16px 0 0;padding:8px 20px calc(20px + env(safe-area-inset-bottom));z-index:41;transition:transform .25s}
+.sheet .sheetx{position:absolute;top:8px;right:12px;margin:0;color:var(--ink)}.sheet h2{padding-right:44px}
 .sheet.on{transform:translate(-50%,0)}
 .grab{width:36px;height:4px;border-radius:2px;background:var(--tile2);margin:0 auto 16px}
 .sheet h2{font:600 20px var(--font-display);letter-spacing:-.02em;margin:0 0 8px}
@@ -182,6 +183,7 @@ a{color:inherit}
 <h2 id="sheetT">Deliver to</h2>
 <div role="radiogroup" aria-labelledby="sheetT" id="opts"></div>
 <button type="button" class="opt add" id="addNew"><span class="ico" aria-hidden="true">+</span>Add new address</button>
+<button type="button" class="ic sheetx" id="sheetX" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
@@ -300,7 +302,7 @@ const open=()=>{last=document.activeElement;bgEls().forEach(e=>e.inert=true);she
 const close=()=>{bgEls().forEach(e=>e.inert=false);sheet.inert=true;sheet.classList.remove('on');scrim.classList.remove('on');sheet.setAttribute('aria-hidden','true');last&&last.focus()};
 sheet.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const f=[...sheet.querySelectorAll('button')];const i=f.indexOf(document.activeElement);if(e.shiftKey&&i<=0){f[f.length-1].focus();e.preventDefault()}else if(!e.shiftKey&&i===f.length-1){f[0].focus();e.preventDefault()}});
 $('addrBtn').onclick=open;scrim.onclick=close;
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet.classList.contains('on'))close()});
+$('sheetX').addEventListener('click',close);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet.classList.contains('on'))close()});
 $('opts').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.dataset.a;saveSvc(d=>{d.addr=id});paint();close();say('Delivering to '+addrs().find(x=>x.id===sel).label)};
 $('addNew').onclick=()=>{location.href=SV+'addresses'};
 

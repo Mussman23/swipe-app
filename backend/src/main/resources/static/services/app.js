@@ -98,7 +98,7 @@ const etaMin = o => { const st = SVC[o.svc].stages.length - 1, left = Math.max(0
 const toast = $('toast'); let tt;
 const say = m => { toast.textContent = m; toast.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove('on'), 4000); };
 const sheet = $('sheet'), scrim = $('scrim'); let lastFocus; sheet.inert = true;
-const openSheet = html => { lastFocus = document.activeElement; sheet.innerHTML = '<div class="grab"></div>' + html; $('view').inert = true; $('tabbar').inert = true;
+const openSheet = html => { lastFocus = document.activeElement; sheet.innerHTML = '<div class="grab"></div>' + html + `<button type="button" class="ic sheetx" data-close aria-label="Close">${ico('<path d="M6 6l12 12M18 6L6 18"/>', 2)}</button>`; $('view').inert = true; $('tabbar').inert = true;
   sheet.inert = false; sheet.classList.add('on'); scrim.classList.add('on'); sheet.setAttribute('aria-hidden', 'false'); const f = sheet.querySelector('button,input,textarea,select'); f && f.focus(); };
 const closeSheet = () => { $('view').inert = false; $('tabbar').inert = false; sheet.inert = true; sheet.classList.remove('on'); scrim.classList.remove('on'); sheet.setAttribute('aria-hidden', 'true'); lastFocus && document.contains(lastFocus) && lastFocus.focus(); };
 scrim.addEventListener('click', closeSheet);
@@ -109,7 +109,7 @@ sheet.addEventListener('keydown', e => { if (e.key !== 'Tab') return; const f = 
 const unread = () => S.inbox.filter(n => !n.read).length;
 const bar = (title, right='') => `<div class="bar"><button class="ic" type="button" data-back aria-label="Back">${ico(I.back, 2)}</button><h1 id="h1" tabindex="-1">${title}</h1>${right}</div>`;
 const bellBtn = () => `<button class="ic bell" type="button" data-go="inbox" aria-label="Notifications${unread() ? ', ' + unread() + ' unread' : ''}">${ico(I.bell)}${unread() ? '<em aria-hidden="true"></em>' : ''}</button>`;
-const allApps = () => `<a class="ic" href="/" aria-label="All of swipe" style="margin-right:-12px">${ico('<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>')}</a>`; const top = (title, sub='swipe', right='') => sub !== 'swipe' ? `<div class="top"><div class="brand"><img class="appicon" src="/img/apps/finance.svg" alt="" width="40" height="40"><div><span class="nm">${sub}</span><h1 id="h1" tabindex="-1">${title}</h1></div></div><div class="topr">${right}${bellBtn()}${allApps()}</div></div>` : `<div class="top"><div style="display:flex;align-items:center;gap:8px"><a class="ic" href="/" aria-label="Back to swipe home">${ico(I.back, 2)}</a><div><span class="logo">swipe<i aria-hidden="true"></i></span><h1 id="h1" tabindex="-1">${title}</h1></div></div><div class="topr">${right}${bellBtn()}</div></div>`;
+const toHome = () => `<a class="ic" href="/" aria-label="Back to swipe home" style="margin-left:-12px">${ico(I.back, 2)}</a>`; const top = (title, sub='swipe', right='') => sub !== 'swipe' ? `<div class="top"><div class="brand">${toHome()}<img class="appicon" src="/img/apps/finance.svg" alt="" width="40" height="40"><div><span class="nm">${sub}</span><h1 id="h1" tabindex="-1">${title}</h1></div></div><div class="topr">${right}${bellBtn()}</div></div>` : `<div class="top"><div style="display:flex;align-items:center;gap:8px"><a class="ic" href="/" aria-label="Back to swipe home">${ico(I.back, 2)}</a><div><span class="logo">swipe<i aria-hidden="true"></i></span><h1 id="h1" tabindex="-1">${title}</h1></div></div><div class="topr">${right}${bellBtn()}</div></div>`;
 const addrBtn = () => `<button type="button" class="addr" data-sheet="addr" aria-haspopup="dialog" aria-label="Deliver to ${esc(ADDR().label)}, ${esc(ADDR().area)}; change address"><small>Deliver to</small><b>${esc(ADDR().label)} · ${esc(ADDR().area)}</b></button>`;
 const note = t => `<p class="note">${t || 'Design sample: stores, prices, times and people are example values.'}</p>`;
 const stars = r => `<span aria-label="Rated ${r.toFixed(1)} out of 5">★ ${r.toFixed(1)}</span>`;
@@ -148,11 +148,12 @@ const rerender = () => { const y = scrollY; const f = document.activeElement; le
   render(false); scrollTo(0, y); if (sel) { const n = document.querySelector(sel); n && n.focus({preventScroll:true}); } };
 
 /* click handlers: modules register with on('data-key', fn) */
+const STEPBACK = {}; // screens with steps: go one step back, true when there was one
 const H = [];
 const on = (key, fn) => H.push([key, fn]);
 document.addEventListener('click', e => { const t = e.target.closest('button,a'); if (!t) return; const d = t.dataset;
   if (d.go != null) { e.preventDefault(); if (sheet.contains(t)) closeSheet(); return go(d.go); }
-  if (d.back != null) return history.length > 1 ? history.back() : go('home');
+  if (d.back != null) return STEPBACK[ROUTE.split('/')[0]]?.() ? rerender() : history.length > 1 ? history.back() : go('home');
   if (d.close != null) return closeSheet();
   if (d.msg) return say(d.msg);
   for (const [k, fn] of H) if (d[k] != null) { const r = fn(d[k], t, e); if (r !== false) return; } });

@@ -76,3 +76,7 @@ Run against the built pages with the API client offline, in Edge (`PW_CHANNEL=ms
 - Flow tests: 50 of 50 passed.
 - Standards suite on 12 screens: 318 passed, 1 failed, the rest skip for missing patterns. Failing: P4 on the swipe home, where the first `data-msg` control (the bell) opens another page; it failed before this change too.
 - Launch screen held open (`SWIPE_KEEP_SPLASH=1`): all 27 applicable tests passed.
+
+## Getting back (20 Dec 2026)
+
+`tests/flow-navigation.spec.ts` (NAV1–NAV4): the arrow to the swipe home on every app's main screens, Back on inner screens, stepping back inside account opening, and closing sheets. Run the same way as above: 60 of 60 flow tests passed.

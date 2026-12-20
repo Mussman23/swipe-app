@@ -403,6 +403,9 @@ html[data-theme=dark] .live .pg i.on{background:var(--citron)}
 /* each app's own look: icon, header and launch screen (shared by every app page) */
 .appicon{display:block;width:40px;height:40px;border-radius:10px;flex:none}
 .brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand>.ic+.appicon{margin-left:-8px}
+.sheet .sheetx{position:absolute;top:8px;right:12px}
+.sheet h2:first-of-type{padding-right:44px}
 .brand .nm{display:block;font:600 13px var(--font-body);letter-spacing:-.01em;color:var(--mute)}
 .splash{display:none;position:fixed;inset:0;z-index:100;background:#ffffff;color:#111111;place-content:center;justify-items:center;gap:16px;font:600 22px var(--font-display);letter-spacing:-.03em;transition:opacity .2s}
 .splash svg{display:block;width:96px;height:96px;animation:splash .35s ease-out}

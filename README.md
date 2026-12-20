@@ -10,7 +10,7 @@ This repository is the working app: a **Java Spring Boot** backend on **Postgres
 | --- | --- |
 | `backend/` | Spring Boot 4 (Java 21) REST API, Flyway migrations, serves the web client. |
 | `frontend/` | Web client sources (one folder per app) and `build.sh`, which writes them into `backend/src/main/resources/static`. |
-| `tests/` | Playwright + axe: 50 flow tests and the UI standards suite from the design system. |
+| `tests/` | Playwright + axe: 60 flow tests and the UI standards suite from the design system. |
 | `mobile/` | Expo app that shows the live site on a phone. |
 | `tools/` | `gen-seed.py` turns the prototype catalogue (`tools/catalog/*.json`) into seed migrations. |
 | `docs/ARCHITECTURE.md` | How it fits together, the API, the data model and what is still sample. |

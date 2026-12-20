@@ -210,10 +210,10 @@ const optStats = (c, prem, q) => { const xs = []; const hi = c.a.p * 2.2; for (l
 const toast = $('toast'); let tt;
 const say = m => { toast.textContent = m; toast.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove('on'), 4000); };
 const sheet = $('sheet'), scrim = $('scrim'); let lastFocus; sheet.inert = true;
-const openSheet = html => { lastFocus = document.activeElement; sheet.innerHTML = '<div class="grab"></div>' + html; $('view').inert = true; $('tabbar').inert = true;
+const openSheet = html => { lastFocus = document.activeElement; sheet.innerHTML = '<div class="grab"></div>' + html + `<button type="button" class="ic sheetx" data-close aria-label="Close">${ico('<path d="M6 6l12 12M18 6L6 18"/>', 2)}</button>`; $('view').inert = true; $('tabbar').inert = true;
   sheet.inert = false; sheet.classList.add('on'); scrim.classList.add('on'); sheet.setAttribute('aria-hidden', 'false'); const f = sheet.querySelector('button,input'); f && f.focus(); };
 const closeSheet = () => { $('view').inert = false; $('tabbar').inert = false; sheet.inert = true; sheet.classList.remove('on'); scrim.classList.remove('on'); sheet.setAttribute('aria-hidden', 'true'); lastFocus && lastFocus.focus(); };
-scrim.addEventListener('click', closeSheet);
+scrim.addEventListener('click', closeSheet); sheet.addEventListener('click', e => { if (e.target.closest('[data-close]')) closeSheet(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheet.classList.contains('on')) closeSheet(); });
 sheet.addEventListener('keydown', e => { if (e.key !== 'Tab') return; const f = [...sheet.querySelectorAll('button,input')]; const i = f.indexOf(document.activeElement);
   if (e.shiftKey && i <= 0) { f[f.length - 1].focus(); e.preventDefault(); } else if (!e.shiftKey && i === f.length - 1) { f[0].focus(); e.preventDefault(); } });
@@ -221,7 +221,7 @@ sheet.addEventListener('keydown', e => { if (e.key !== 'Tab') return; const f = 
 /* ───────── building blocks ───────── */
 const bar = (title, right='') => `<div class="bar"><button class="ic" type="button" data-back aria-label="Back">${ico(I.back, 2)}</button><h1 id="h1" tabindex="-1">${title}</h1>${right}</div>`;
 const unread = () => S.inbox.filter(n => !n.read && mine(n)).length;
-const top = (title, right='') => `<div class="top"><div class="brand"><img class="appicon" src="/img/apps/${APP}.svg" alt="" width="40" height="40"><div><span class="nm">${APPN}</span><h1 id="h1" tabindex="-1">${title}</h1></div></div><div class="topr">${right}<button class="ic bell" type="button" data-go="inbox" aria-label="Notifications${unread() ? ', ' + unread() + ' unread' : ''}">${ico(I.bell)}${unread() ? '<em aria-hidden="true"></em>' : ''}</button><a class="ic" href="/" aria-label="All of swipe" style="margin-right:-12px">${ico(I.grid)}</a></div></div>`;
+const top = (title, right='') => `<div class="top"><div class="brand"><a class="ic" href="/" aria-label="Back to swipe home" style="margin-left:-12px">${ico(I.back, 2)}</a><img class="appicon" src="/img/apps/${APP}.svg" alt="" width="40" height="40"><div><span class="nm">${APPN}</span><h1 id="h1" tabindex="-1">${title}</h1></div></div><div class="topr">${right}<button class="ic bell" type="button" data-go="inbox" aria-label="Notifications${unread() ? ', ' + unread() + ' unread' : ''}">${ico(I.bell)}${unread() ? '<em aria-hidden="true"></em>' : ''}</button></div></div>`;
 const LIVE = () => !S.sim.offline && navigator.onLine && !S.sim.stale;
 let lastUpd = new Date();
 const hhmmss = d => new Date(d.getTime() + 3 * 3600e3).toISOString().slice(11, 19);
@@ -972,7 +972,8 @@ after.roundups = () => $('ptsGo').addEventListener('click', () => { if (!S.point
 /* ───────── global clicks ───────── */
 document.addEventListener('click', e => { const t = e.target.closest('button,a'); if (!t || sheet.contains(t) && !t.dataset.go) return; const d = t.dataset;
   if (d.go != null) { e.preventDefault(); return go(d.go); }
-  if (d.back != null) { return history.length > 1 ? history.back() : go('home'); }
+  if (d.back != null) { const w = {open:OPN, approval:AP}[location.hash.slice(1).split('/')[0]]; if (w && w.step > 0 && w.step < 3) { w.step--; return render(true); }
+    return history.length > 1 ? history.back() : go('home'); }
   if (d.msg) return say(d.msg);
   if (d.range) { CH.r = d.range; return paintChart(); }
   if (d.ccy) { S.ccy = d.ccy; save(); return rerender(); }

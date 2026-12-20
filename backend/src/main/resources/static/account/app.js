@@ -32,7 +32,7 @@ const render = () => { const me = API.me();
     if (reg ? pw.length < 8 : !pw) { showErr('password', reg ? 'Use at least 8 characters.' : 'Enter your password.'); bad = bad || 'password'; }
     if (bad) return $(bad).focus();
     const go = $('go'); go.disabled = true;
-    try { await (reg ? API.register(name, email, pw) : API.signIn(email, pw)); API.toast(reg ? 'Account created' : 'Signed in'); location.href = next(); }
+    try { await (reg ? API.register(name, email, pw) : API.signIn(email, pw)); API.toast(reg ? 'Account created' : 'Signed in'); location.replace(next()); }
     catch (er) { go.disabled = false; if (er.field && $(er.field + 'Err')) { showErr(er.field, er.message); $(er.field).focus(); } else API.toast(er.message); } });
   $('h1').focus(); };
 render();
