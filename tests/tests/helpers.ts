@@ -37,4 +37,6 @@ export async function open(page: Page) {
   await page.goto(TARGET);
   await page.waitForLoadState("load");
   await page.evaluate(() => (document as any).fonts?.ready);
+  // The launch icon covers an app for its first second; check the screen behind it (SWIPE_KEEP_SPLASH=1 checks the icon itself).
+  if (!process.env.SWIPE_KEEP_SPLASH) await page.locator("#splash").waitFor({ state: "detached" });
 }

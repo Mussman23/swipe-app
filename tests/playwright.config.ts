@@ -17,6 +17,6 @@ export default defineConfig({
   use: { baseURL: target, locale: "en-GB", timezoneId: "Europe/Istanbul", trace: "off" },
   projects: [
     // Reference phone: mid-range Android, the bulk of the Turkish market.
-    { name: "phone", use: { ...devices["Pixel 7"] } },
+    { name: "phone", use: { ...devices["Pixel 7"], channel: process.env.PW_CHANNEL } }, // PW_CHANNEL=msedge uses an installed browser
   ],
 });

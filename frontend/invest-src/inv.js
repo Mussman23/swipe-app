@@ -846,7 +846,7 @@ tabbar.innerHTML = TABS.map(([k, l, i]) => `<button type="button" data-go="${k}"
 const NEED_RISK = ['order', 'contract', 'future'];
 let ROUTE = '';
 const render = (focus) => { const parts = (location.hash.slice(1) || 'home').split('/'); let [r, ...args] = parts; if (!R[r]) r = 'home'; tidy();
-  const own = ownerOf(parts); if (own && own !== APP && API.online) { location.replace('/' + own + '/#' + parts.join('/')); return; }
+  const own = ownerOf(parts); if (own && own !== APP && location.protocol !== 'file:') { location.replace('/' + own + '/#' + parts.join('/')); return; }
   if (CX && r === 'order' && !A[args[0]]) r = 'home'; /* a coin is always chosen first */
   if (NEED_RISK.includes(r) && !S.opened) { history.replaceState(null, '', '#open'); try { sessionStorage.setItem('swipe.inv.next', parts.join('/')); } catch (e) {} r = 'open'; args = []; }
   else if (NEED_RISK.includes(r) && !S.risk) { history.replaceState(null, '', '#suitability'); try { sessionStorage.setItem('swipe.inv.next', parts.join('/')); } catch (e) {} r = 'suitability'; args = []; }

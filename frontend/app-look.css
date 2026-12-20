@@ -9,8 +9,10 @@
 .splash.out{opacity:0;pointer-events:none}
 @keyframes splash{from{opacity:.4;transform:scale(.86)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.splash,.splash svg{animation:none;transition:none}}
-/* SwipeCrypto: black header and portfolio. The dark theme's own tokens are used on the black panel. */
-html[data-app=crypto] #view.tabs>.top,.hero{background:#111111;color:#f2f2f0;--bg:#111111;--ink:#f2f2f0;--mute:#b8b8b8;--tile:#1d1d1c;--tile2:#333333;--line:#333333;--alert:#ff7a6e;--positive:#5cc995}
+/* SwipeCrypto: black header and portfolio. Only panel colours on it: gains and losses are told by their sign. */
+html[data-app=crypto] #view.tabs>.top,.hero{background:var(--panel);color:var(--ink);--bg:var(--panel);--ink:#ffffff;--mute:#b8b8b8;--tile:#333333;--tile2:#333333;--line:#333333;--alert:#ffffff;--positive:#ffffff}
+html[data-theme=dark][data-app=crypto] #view.tabs>.top,html[data-theme=dark] .hero{--ink:#f2f2f0;--tile:#3a3a38;--tile2:#3a3a38;--line:#3a3a38;--alert:#f2f2f0;--positive:#f2f2f0}
+html[data-app=crypto] #view.tabs>.top .bell em{background:var(--citron)}
 html[data-app=crypto] #view.tabs>.top{padding-bottom:12px}
 .hero{padding:4px 0 20px}
 .hero .tiles{grid-template-columns:repeat(5,minmax(0,1fr));padding:0 20px;margin-top:12px}
@@ -20,6 +22,7 @@ html[data-app=crypto] #view.tabs>.top{padding-bottom:12px}
 html[data-app=crypto] .row .tk{border-radius:99px}
 /* SwipeFinance: citron header with the balance on it */
 html[data-app=finance] #view.tabs>.top,.band{background:#e2f26b;color:#111111;--bg:#ffffff;--ink:#111111;--mute:#3d3d2a;--line:#ffffff}
+html[data-theme=dark][data-app=finance] #view.tabs>.top,html[data-theme=dark] .band{color:var(--ink);--bg:#f2f2f0;--ink:#121212;--line:#f2f2f0}
 html[data-app=finance] #view.tabs>.top{padding-bottom:12px}
 html[data-app=finance] #view.tabs>.top .bell em{border-color:#e2f26b}
 .band{padding:0 0 20px}
