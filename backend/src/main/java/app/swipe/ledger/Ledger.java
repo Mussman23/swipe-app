@@ -44,6 +44,8 @@ public class Ledger {
   @Transactional(propagation = Propagation.MANDATORY)
   public BigDecimal post(UUID user, Posting p, BigDecimal amount, String category, String merchant,
                          String refType, String refId, String field, String shortMsg) {
+    // The columns keep 4 decimals. Round once, so the balance and its entries can never drift apart.
+    amount = amount.setScale(4, java.math.RoundingMode.HALF_UP);
     var row = db.sql("select id, balance from accounts where user_id = ? and kind = ? and ref = ? and currency = ? for update")
         .params(user, p.kind(), p.ref(), p.currency())
         .query((rs, i) -> new Object[] {rs.getLong(1), rs.getBigDecimal(2)}).optional();

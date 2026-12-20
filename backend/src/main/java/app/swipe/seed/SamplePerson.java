@@ -162,15 +162,33 @@ final class SamplePerson {
   }
 
   private void income() {
-    BigDecimal salary = BigDecimal.valueOf(38 + r.nextInt(85)).multiply(BigDecimal.valueOf(1000));
+    BigDecimal salary = BigDecimal.valueOf(34 + r.nextInt(70)).multiply(BigDecimal.valueOf(1000));
     BigDecimal rent = BigDecimal.valueOf(14 + r.nextInt(14)).multiply(BigDecimal.valueOf(1000));
     String employer = pick(EMPLOYERS), landlord = pick(FRIENDS) + " (rent)", landlordIban = iban(r);
     int payday = r.nextBoolean() ? 1 : 15;
+    living(salary.doubleValue());
     for (int d = DAYS; d >= 1; d--) {
       LocalDate day = today.toLocalDate().minusDays(d);
       if (day.getDayOfMonth() == payday) add(on(d, 9, 10), () -> post(salary, "Income", "Salary · " + employer, "salary"));
       if (verified && n % 3 != 0 && day.getDayOfMonth() == payday + 2) {
         add(on(d, 10, 12), () -> { if (affords(rent)) s.finance.transfer(id, landlord, landlordIban, rent, "Rent"); });
+      }
+    }
+  }
+
+  /** Everyday card payments that use up most of each salary; how much differs from person to person. */
+  private void living(double salary) {
+    Object[][] places = {{"Migros", "Groceries", 0.04}, {"CarrefourSA", "Groceries", 0.05}, {"Local market", "Groceries", 0.015}, {"Neighbourhood restaurant", "Eating out", 0.03},
+        {"Coffee shop", "Eating out", 0.006}, {"Petrol station", "Transport", 0.035}, {"Clothes shop", "Shopping", 0.07}, {"Electronics shop", "Shopping", 0.18},
+        {"Furniture shop", "Shopping", 0.15}, {"Flight tickets", "Travel", 0.12}, {"Hotel", "Travel", 0.14}, {"Dentist", "Health", 0.08}, {"Gym", "Health", 0.03}, {"Car service", "Transport", 0.1}};
+    double target = between(0.55, 1.05);
+    for (int month = 0; month < 3; month++) {
+      for (double spent = 0; spent < target; ) {
+        Object[] place = places[r.nextInt(places.length)];
+        double share = (double) place[2] * between(0.5, 1.6);
+        spent += share;
+        BigDecimal v = money(salary * share);
+        add(on(1 + month * 30 + r.nextInt(29), 9, 23), () -> { if (affords(v)) post(v.negate(), (String) place[1], (String) place[0], "card"); });
       }
     }
   }
