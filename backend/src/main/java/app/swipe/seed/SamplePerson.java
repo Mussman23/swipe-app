@@ -308,7 +308,7 @@ final class SamplePerson {
     };
     Map<String, Object> got = s.orders.place(id, new ServiceOrders.Place(oid, store, lines, "delivery", tip, null, pay, null, null, extra));
     BigDecimal back = BigDecimal.ZERO;
-    if (cancel) s.orders.cancel(id, oid);
+    if (cancel) cancel(oid);
     else if (refund) back = new BigDecimal(String.valueOf(s.orders.refund(id, oid, "missing", List.of("k0")).get("refunded")));
     s.db.sql("update service_orders set placed_at = ? where user_id = ? and id = ?").params(Timestamp.from(at), id, oid).update();
     double total = ((Number) got.get("total")).doubleValue();
@@ -323,11 +323,17 @@ final class SamplePerson {
     svcOrders.add(o);
   }
 
+  /** Cancels within the first seconds. The order carries the start of this transaction, which can be a while ago on a far database. */
+  private void cancel(String oid) {
+    s.db.sql("update service_orders set placed_at = ? where user_id = ? and id = ?").params(Timestamp.from(Instant.now()), id, oid).update();
+    s.orders.cancel(id, oid);
+  }
+
   private void ride(Instant at, boolean cancel) {
     String to = pick(PLACES), type = pick(new String[] {"swipe", "swipe", "comfort", "wait", "xl", "taxi"}), oid = nextId("R");
     String pay = r.nextInt(10) < 7 && affords(money(6000)) ? "balance" : "card";
     s.orders.ride(id, new ServiceOrders.Ride(oid, type, "Home", to, List.of(), pay, null, null, null));
-    if (cancel) s.orders.cancel(id, oid);
+    if (cancel) cancel(oid);
     s.db.sql("update service_orders set placed_at = ? where user_id = ? and id = ?").params(Timestamp.from(at), id, oid).update();
     var row = s.db.sql("select title, total from service_orders where user_id = ? and id = ?").params(id, oid).query((rs, i) -> Map.entry(rs.getString(1), rs.getBigDecimal(2))).single();
     if (!cancel) points += Math.floor(row.getValue().doubleValue() * (plus ? 0.05 : 0.02));
