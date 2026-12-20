@@ -6,6 +6,7 @@ import static app.swipe.seed.SampleAccounts.map;
 import static app.swipe.seed.SampleAccounts.money;
 
 import app.swipe.ledger.Ledger.Posting;
+import app.swipe.services.Places;
 import app.swipe.services.Pricing;
 import app.swipe.services.ServiceOrders;
 import java.math.BigDecimal;
@@ -331,7 +332,7 @@ final class SamplePerson {
     if (!cancel) points += Math.floor(row.getValue().doubleValue() * (plus ? 0.05 : 0.02));
     String[] d = DRIVERS[r.nextInt(DRIVERS.length)];
     svcOrders.add(map("id", oid, "svc", "ride", "store", null, "title", row.getKey(), "total", row.getValue(), "at", at.toEpochMilli(), "pay", pay, "mode", "ride", "sched", null,
-        "status", cancel ? "cancelled" : "placed", "stageMs", 15000, "extra", map("type", type, "from", "Home", "to", to, "stops", List.of(), "pin", String.valueOf(1000 + r.nextInt(9000)),
+        "status", cancel ? "cancelled" : "placed", "stageMs", 15000, "extra", map("type", type, "from", "Home", "to", to, "stops", List.of(), "km", Places.route("Home", List.of(), to), "pin", String.valueOf(1000 + r.nextInt(9000)),
             "driver", map("n", d[0], "car", d[1], "plate", d[2], "r", Double.parseDouble(d[3]), "trips", d[4]), "split", null, "women", false)));
   }
 

@@ -59,10 +59,12 @@
     if (!API.online) return;
     const asked = location.pathname + location.hash; // before the app routes a visitor elsewhere
     const root = document.documentElement, known = API.signedIn();
-    if (!known) root.style.visibility = 'hidden';
+    const first = KEYS[API.app] && !ls.getItem(KEYS[API.app]); // first visit on this device: sample data must not flash up
+    if (!known || first) root.style.visibility = 'hidden';
     try { API.cfg = await req('GET', '/api/config'); } catch (e) {}
     if (mustSignIn()) return toSignIn(asked);
-    root.style.visibility = '';
+    const show = () => { root.style.visibility = ''; };
+    if (first) { readyP.then(() => setTimeout(show, 30)); setTimeout(show, 5000); } else show();
   };
   addEventListener('pageshow', e => { if (e.persisted && API.gated && mustSignIn()) toSignIn(); }); // Back after signing out
   async function session() {

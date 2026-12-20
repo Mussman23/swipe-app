@@ -235,7 +235,8 @@ on('note', id => { const n = S.inbox.find(x => x.id === id); n.read = true; save
 
 /* gate + boot */
 addEventListener('hashchange', () => { const r = (location.hash.slice(1) || 'home').split('/')[0]; if (GATED(r)) location.replace('#intro'); }, true);
-{ const r = (location.hash.slice(1) || 'home').split('/')[0]; if (GATED(r)) history.replaceState(null, '', '#intro'); }
+/* On a new device the account's saved state arrives a moment later: then go to the page that was asked for. */
+{ const want = location.hash.slice(1) || 'home'; if (GATED(want.split('/')[0]) || want === 'intro') { history.replaceState(null, '', '#intro'); API.whenReady().then(() => { if (S.activated && location.hash === '#intro') location.replace('#' + (want === 'intro' ? 'home' : want)); }); } }
 { const m = document.querySelector('meta[name="ds-proper-nouns"]'); m.content += ',Enerjisa,İGDAŞ,İSKİ,Türk,Telekom,Netflix,Spotify,Migros,Northwind,Ltd,Elif,Kaya,Mert,Aydın,Deniz,Yılmaz,Ahmet,Y,FAST,EFT,IBAN,TR,Karekod,Visa,Face,Kahve,Moda,Samet,AYEDAŞ,Turkcell,Superonline,Vodafone,Kadıköy,Bodrum,Excel,PDF,CVV,ATM,PIN,T.C,C';
   ['İstanbulkart','Burger','Yard','Green','Bowl','Bodrum','Getir','Swipe'].forEach(w => m.content += ',' + w); }
 render(true);

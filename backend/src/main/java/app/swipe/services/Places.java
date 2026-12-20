@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 /** The ride sample map (same grid as ride.js); unknown places get a default spot. Distances in km. */
-final class Places {
+public final class Places {
   private Places() {}
 
   private static final Map<String, int[]> AT = Map.ofEntries(
@@ -19,7 +19,7 @@ final class Places {
     return Math.max(2.5, Math.hypot(p[0] - q[0], p[1] - q[1]) * 0.9 + 1.5);
   }
 
-  static double route(String from, List<String> stops, String to) {
+  public static double route(String from, List<String> stops, String to) {
     List<String> pts = new ArrayList<>();
     pts.add(from);
     pts.addAll(stops);
