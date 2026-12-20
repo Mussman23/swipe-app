@@ -26,6 +26,9 @@ swipe:
   jwt:
     secret: ${JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}
     ttl: P30D
+  auth:
+    # true lets people look around without an account (development and tests)
+    guests: ${GUESTS:false}
   dev:
     client-money-writes: ${DEV_MONEY_WRITES:false}
 

@@ -1,0 +1,4 @@
+# One-off run that makes the sample accounts (see SampleAccounts) and stops. Any free local port, so it can run beside the app.
+server:
+  address: 127.0.0.1
+  port: 0

@@ -1,4 +1,4 @@
-/* swipe API client — guest session, state sync and money commands for the web apps.
+/* swipe API client — session, state sync and money commands for the web apps.
  * Load order on every app page: api.js, API.init(app), the app script, which ends with API.attach(...).
  * The app paints at once from this device's copy; the server's copy (if newer) and the balances follow.
  * Money is never trusted from the page: balances and holdings are overwritten from the server
@@ -37,7 +37,7 @@
     let r;
     try { r = await fetch(path, {method, headers: h, body: body === undefined ? undefined : JSON.stringify(body)}); }
     catch (e) { throw {status: 0, message: 'No connection. Check your internet and try again.'}; }
-    if (r.status === 401 && retry && !path.startsWith('/api/auth/')) { API.token = null; ls.removeItem(TOKEN); await session(); return req(method, path, body, false, key && key + '-r'); }
+    if (r.status === 401 && retry && !path.startsWith('/api/auth/')) { API.token = null; ls.removeItem(TOKEN); if (path === '/api/config') return fetch(path).then(x => x.json()); if (API.cfg.guests === undefined) API.cfg = await fetch('/api/config').then(x => x.json()).catch(() => ({})); await session(); return req(method, path, body, false, key && key + '-r'); }
     const j = r.status === 204 ? {} : await r.json().catch(() => ({}));
     if (!r.ok) throw {status: r.status, code: j.code, field: j.field, message: j.detail || 'Something went wrong. Try again.'};
     return j;
@@ -46,7 +46,27 @@
 
   // The token is kept in memory too: a page that clears localStorage keeps its session.
   const tok = () => { if (!API.token) API.token = ls.getItem(TOKEN); else if (!ls.getItem(TOKEN)) put(TOKEN, API.token); return API.token; };
+  /** Guests off (the normal setting): a visitor without an account goes to sign in and comes back to this page afterwards. */
+  const SIGN_IN = '/account/';
+  API.signedIn = () => !!(tok() && API.me() && !API.me().guest);
+  const mustSignIn = () => API.cfg.guests === false && !API.signedIn();
+  function toSignIn(from = location.pathname + location.hash) {
+    if (!location.pathname.startsWith(SIGN_IN)) location.replace(SIGN_IN + '?mode=signin&next=' + encodeURIComponent(from));
+    return new Promise(() => {}); // the page is leaving
+  }
+  /** Nothing of the app shows to a signed-out visitor: the page stays blank until the server has said whether guests are allowed. */
+  API.gate = async () => {
+    if (!API.online) return;
+    const asked = location.pathname + location.hash; // before the app routes a visitor elsewhere
+    const root = document.documentElement, known = API.signedIn();
+    if (!known) root.style.visibility = 'hidden';
+    try { API.cfg = await req('GET', '/api/config'); } catch (e) {}
+    if (mustSignIn()) return toSignIn(asked);
+    root.style.visibility = '';
+  };
+  addEventListener('pageshow', e => { if (e.persisted && API.gated && mustSignIn()) toSignIn(); }); // Back after signing out
   async function session() {
+    if (mustSignIn()) return toSignIn();
     if (tok()) return;
     const j = await req('POST', '/api/auth/guest');
     API.token = j.token; put(TOKEN, j.token); put(USER, j.user); API.user = j.user;
@@ -150,14 +170,15 @@
   let readyResolve; const readyP = new Promise(r => { readyResolve = r; });
   API.whenReady = () => readyP;
   /** Called by the page before its app script, so the app reads the right local copy. */
-  API.init = app => { API.app = app; };
+  API.init = app => { API.app = app; if (app !== 'account') API.gated = API.gate(); };
   /** Called at the end of the app script with access to its state and renderer. */
   API.attach = (getS, rerender) => { API._getS = getS; API._rerender = rerender; sync(); };
   async function sync() {
     const app = API.app;
     try {
       if (!API.online) return;
-      API.cfg = await req('GET', '/api/config');
+      await API.gated;
+      if (API.cfg.guests === undefined) API.cfg = await req('GET', '/api/config');
       await session(); API.user = get(USER);
       if (!KEYS[app]) return;
       const s = await req('GET', '/api/state/' + app);

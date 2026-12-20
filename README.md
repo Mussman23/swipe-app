@@ -24,7 +24,9 @@ cp .env.example .env        # then fill in DATABASE_URL, DATABASE_USER, DATABASE
 
 Open http://localhost:8080 (super app home), `/services/`, `/finance/`, `/invest/`, `/account/`. API docs: http://localhost:8080/api/docs.
 
-The first start creates the tables and loads the catalogue (Flyway). Every visitor gets a guest account with sample money at once; **Account → Create account** keeps that data under an email and password.
+The first start creates the tables and loads the catalogue (Flyway). Visitors sign in or create an account first. `GUESTS=true` (on in the `dev` and `test` profiles) lets people look around with a guest account instead.
+
+The `seed` profile adds 25 invented, used-looking accounts and stops. Set `SWIPE_SEED_OUT` to a file outside this repository: the passwords are written there once and nowhere else.
 
 After changing anything in `frontend/`, run `frontend/build.sh` (Git Bash on Windows) and restart.
 

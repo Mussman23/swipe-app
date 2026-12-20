@@ -23,8 +23,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Accounts. Every visitor gets a guest account at once (so the apps work before sign-up);
- * registering turns that guest into a named account and keeps all of its data.
+ * Accounts. People sign in with an email and password. Guest accounts are off unless swipe.auth.guests is true
+ * (development and tests); registering with a guest's token names that account and keeps all of its data.
  */
 @RestController
 @RequestMapping("/api/auth")
@@ -34,9 +34,12 @@ public class AuthController {
   private final TokenService tokens;
   private final Onboarding onboarding;
   private final app.swipe.security.RateLimiter limits;
+  private final boolean guests;
 
   public AuthController(JdbcClient db, PasswordEncoder passwords, TokenService tokens, Onboarding onboarding,
-                        app.swipe.security.RateLimiter limits) {
+                        app.swipe.security.RateLimiter limits,
+                        @org.springframework.beans.factory.annotation.Value("${swipe.auth.guests:false}") boolean guests) {
+    this.guests = guests;
     this.limits = limits;
     this.db = db;
     this.passwords = passwords;
@@ -53,6 +56,7 @@ public class AuthController {
   @PostMapping("/guest")
   @Transactional
   public Map<String, Object> guest(jakarta.servlet.http.HttpServletRequest req) {
+    if (!guests) throw new ApiException(HttpStatus.FORBIDDEN, "sign_in_first", null, "Sign in or create an account to use swipe.");
     limits.newAccount(req.getRemoteAddr());
     UUID id = UUID.randomUUID();
     db.sql("insert into users (id) values (?)").param(id).update();

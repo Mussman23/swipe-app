@@ -6,6 +6,8 @@ spring:
   flyway:
     clean-disabled: false
 swipe:
+  auth:
+    guests: true
   dev:
     client-money-writes: false
   limits:

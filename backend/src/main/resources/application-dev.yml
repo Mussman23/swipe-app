@@ -1,4 +1,6 @@
 swipe:
+  auth:
+    guests: true
   dev:
     client-money-writes: true
   rules:
