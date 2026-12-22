@@ -86,9 +86,19 @@ public class ServiceOrders {
       ledger.post(user, Posting.main("TRY"), q.total().negate(), category(st.svc()), "swipe " + cfg.name().toLowerCase() + " · " + st.name(),
           "service_order", p.id(), "pay", NO_BALANCE);
     }
-    return Map.of("id", p.id(), "total", q.total(), "sub", q.sub(), "delivery", q.delivery(), "fees", q.fees(), "promo", q.promo(),
-        "discount", q.discount(), "stageIndex", 0, "stageLabel", OrderStages.label(st.svc(), 0),
-        "stages", OrderStages.forService(st.svc()), "balances", ledger.balances(user));
+    Map<String, Object> res = new java.util.LinkedHashMap<>();
+    res.put("id", p.id());
+    res.put("total", q.total());
+    res.put("sub", q.sub());
+    res.put("delivery", q.delivery());
+    res.put("fees", q.fees());
+    res.put("promo", q.promo());
+    res.put("discount", q.discount());
+    res.put("stageIndex", 0);
+    res.put("stageLabel", OrderStages.label(st.svc(), 0));
+    res.put("stages", OrderStages.forService(st.svc()));
+    res.put("balances", ledger.balances(user));
+    return res;
   }
 
   @Transactional
